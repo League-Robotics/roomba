@@ -1,6 +1,5 @@
 # Baseline for every Roomba Pi. Run after the first boot of a fresh card:
-#   cd ansible && ansible-playbook playbooks/site.yml --limit minotaur
-# Roomba-specific setup (serial adapter, robot software) comes later.
+#   cd ansible && ansible-playbook playbooks/site.yml --limit jarl
 - name: Roomba Pi baseline
   hosts: roombas
   become: true
@@ -15,3 +14,40 @@
       ansible.builtin.apt:
         name: [git, python3-venv, python3-serial, minicom, vim]
         state: present
+
+    # The interface board wires the Create's Open Interface to GPIO14/15.
+    # Give that pin pair the full PL011 UART (Bluetooth off it), as /dev/serial0.
+    - name: UART on GPIO14/15, Bluetooth off it
+      ansible.builtin.blockinfile:
+        path: /boot/firmware/config.txt
+        marker: "# {mark} roomba serial (ansible)"
+        block: |
+          [all]
+          enable_uart=1
+          dtoverlay=disable-bt
+      notify: Reboot
+
+    # Otherwise the kernel console and a login prompt talk to the Create.
+    - name: No serial console on the kernel command line
+      ansible.builtin.replace:
+        path: /boot/firmware/cmdline.txt
+        regexp: '\s*console=serial0,\d+'
+        replace: ''
+      notify: Reboot
+
+    - name: No login prompt on the serial port
+      ansible.builtin.systemd_service:
+        name: serial-getty@ttyAMA0.service
+        enabled: false
+        masked: true
+
+    - name: Bluetooth modem service off (it would claim the UART)
+      ansible.builtin.systemd_service:
+        name: hciuart.service
+        enabled: false
+      failed_when: false
+
+  handlers:
+    - name: Reboot
+      ansible.builtin.reboot:
+        reboot_timeout: 300
