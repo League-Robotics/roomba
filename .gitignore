@@ -3,3 +3,6 @@ build/
 *.img
 *.img.xz
 .DS_Store
+# dotconfig — assembled env files contain decrypted secrets
+.env.*
+!.env.example

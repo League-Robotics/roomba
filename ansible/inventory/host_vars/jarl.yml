@@ -1,0 +1,8 @@
+# jarl: Raspberry Pi 3 Model B, the computer on the Roomba robot "minotaur".
+# Machine name (Norse) and address from busboom-home-network (hosts/jarl);
+# the Pi was jarl before it went on the Roomba. Reflashed 2026-12-04.
+pi_model: 3b
+# The robot this Pi belongs to. The Pi also answers on the robot's address,
+# so http://minotaur.home reaches it.
+robot_name: minotaur
+robot_ip: 192.168.4.108
