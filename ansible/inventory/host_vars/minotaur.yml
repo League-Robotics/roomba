@@ -1,0 +1,4 @@
+# minotaur: Roomba (iRobot Create) robot, Raspberry Pi 3 Model B.
+# Name and address allocated 2026-12-04 from the monster block in
+# busboom-home-network (192.168.4.108 was already held in DNS for it).
+pi_model: 3b

@@ -1,0 +1,17 @@
+# Baseline for every Roomba Pi. Run after the first boot of a fresh card:
+#   cd ansible && ansible-playbook playbooks/site.yml --limit minotaur
+# Roomba-specific setup (serial adapter, robot software) comes later.
+- name: Roomba Pi baseline
+  hosts: roombas
+  become: true
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+        cache_valid_time: 3600
+
+    - name: Base tools for driving the Create over serial
+      ansible.builtin.apt:
+        name: [git, python3-venv, python3-serial, minicom, vim]
+        state: present

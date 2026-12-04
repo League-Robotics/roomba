@@ -1,0 +1,5 @@
+build/
+.env
+*.img
+*.img.xz
+.DS_Store
