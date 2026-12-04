@@ -3,7 +3,7 @@
 #
 # Usage:
 #   image/write-card.sh --detect                                 list cards, no writes
-#   image/write-card.sh minotaur -d /dev/diskN --confirm /dev/diskN
+#   image/write-card.sh jarl -d /dev/diskN --confirm /dev/diskN
 #
 # Writes build/<name>.img. Pass a path ending in .img instead of a name to
 # write some other image. Everything on the card is erased.
