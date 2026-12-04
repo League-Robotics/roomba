@@ -86,5 +86,8 @@ gitignored. Never commit an image or `.env`.
 | `image/build-image.sh` | Build `build/<pi>.img`: stock Pi OS plus the Pi's cloud-init seed |
 | `image/write-card.sh` | Write an image to an SD card, with safety checks |
 | `image/common.sh` | Network settings, secret lookup, inventory lookup |
+| `tools/goto.py` | Drive a robot through field waypoints, steering by AprilCam (runs on the Mac) |
+| `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
+| `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): wheel speeds from stdin, with a stop watchdog |
 | `ansible/` | Inventory (the list of robots and their Pis) and playbooks, run as the `ansible` user |
 | `config/` | dotconfig store; `dotconfig load` makes `.env` (gitignored) |

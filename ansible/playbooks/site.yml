@@ -47,6 +47,12 @@
         enabled: false
       failed_when: false
 
+    - name: Drive server (tools/drive_server.py), used by tools/goto.py
+      ansible.builtin.copy:
+        src: ../../tools/drive_server.py
+        dest: /usr/local/bin/roomba-drive-server
+        mode: "0755"
+
   handlers:
     - name: Reboot
       ansible.builtin.reboot:

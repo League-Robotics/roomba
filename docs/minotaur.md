@@ -10,10 +10,10 @@ board ([notes](roomba-raspberry-interface-board.md)); Raspberry Pi 3 Model B
 |---|---|
 | Tag | AprilTag 70 (36h11), on the robot's **left** side |
 | Camera | `angst-4` (main playfield); registered on the angst daemon |
-| Mount | `x=0.3 y=8.3 z=7.62 yaw=-90deg` (cm; robot frame, +x forward, +y left) |
+| Mount | `x=0.2 y=9.6 z=7.62 yaw=-90deg` (cm; robot frame, +x forward, +y left) |
 
 ```
-aprilcam -d angst.home tags mount register apriltag 70 --x 0.3 --y 8.3 --z 7.62 --yaw-deg -90
+aprilcam -d angst.home tags mount register apriltag 70 --x 0.2 --y 9.6 --z 7.62 --yaw-deg -90
 ```
 
 How it was measured (2026-12-04). Height 3 in, given. The rest from driving:
@@ -21,11 +21,21 @@ How it was measured (2026-12-04). Height 3 in, given. The rest from driving:
 - **Front/side:** drove forward 15 cm; the motion went at 116 deg while the
   reported heading was 117-120 deg, so the tag is on the left and yaw -90 is
   right.
-- **Offset:** spun in place in 8 stops of about 45 deg and fitted the
-  wander of the reported centre (fit RMS 0.11 cm). That moved the offset from
-  a first image-only estimate of `y=10.9` (rim circle fit; the raised rim
-  skews it) to `x=0.3 y=8.3`. Re-checked with a 110 deg spin: the reported
-  centre stays within about 0.5 cm (was 3.3 cm).
+- **Offset:** `tools/spin_test.py` spins the robot two full turns and fits
+  how the reported centre wanders. With `y=8.3` (from an earlier 8-stop fit
+  over only about 170 deg) the centre wandered 1.9 cm (clockwise) and 1.5 cm
+  (counter-clockwise); both directions put the tag about 1.3 cm farther out.
+  With `x=0.2 y=9.6` two turns stay within 0.8 cm (0.5 cm RMS), leftover
+  error under 0.1 cm. (A first image-only estimate, `y=10.9`, came from a
+  rim circle fit, which the raised rim skews.)
+
+To recheck after the tag is moved or re-stuck:
+
+```
+cd tools && uv run --with numpy python spin_test.py --turns 2
+```
+
+Add the printed `e` to the registered x and y.
 
 ## Serial link
 
