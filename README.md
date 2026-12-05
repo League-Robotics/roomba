@@ -93,6 +93,7 @@ gitignored. Never commit an image or `.env`.
 | `tools/goto.py` | Drive through field waypoints, steering by AprilCam |
 | `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
 | `tools/odom_test.py`, `odom_fit.py`, `odom_laps.py` | Odometry calibration run, fit, and lap drift test |
+| `tools/demo.py` | Demo: tune, star across the field, spin, dock, undock, tune |
 | `tools/wall_test.py` | Creep at a wall: bumpers and light-bumper range |
 | `ansible/` | Inventory (the list of robots and their Pis) and playbooks, run as the `ansible` user |
 | `config/` | dotconfig store; `dotconfig load` makes `.env` (gitignored) |

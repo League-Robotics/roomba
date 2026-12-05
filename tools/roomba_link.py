@@ -74,6 +74,14 @@ class Robot:
         """Cleaning-motor PWM, -127..127 (vacuum 0..127)."""
         self.cmd(f"m {main:.0f} {side:.0f} {vacuum:.0f}")
 
+    def raw(self, *b):
+        """Send Open Interface bytes as they are."""
+        self.cmd("raw " + " ".join(str(int(x)) for x in b))
+
+    def song(self, notes, slot=0):
+        """Define and play a song: notes = [(midi note, 1/64 s), ...] (max 16)."""
+        self.raw(140, slot, len(notes), *[v for n in notes for v in n]); self.raw(141, slot)
+
     def close(self):
         try:
             self.drive(0, 0); self.cmd("q"); self.p.stdin.close()

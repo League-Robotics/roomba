@@ -9,6 +9,7 @@ Commands, one per line:
     m M S V    cleaning-motor outputs, PWM duty -127..127: M main brush,
                S side brush (both reversible), V vacuum (0..127 only).
                All three are off at start, after seek/safe, and at exit.
+    raw B ...  send these Open Interface bytes as they are (songs, LEDs, ...)
     q          stop, Passive mode, exit (also on end of input)
 
 If wheel commands stop for WATCHDOG seconds the wheels are stopped, so a
@@ -100,6 +101,7 @@ try:
                 if parts == ["seek"]: moving = False; s.write(bytes([143]))
                 elif parts == ["safe"]: s.write(bytes([131])); time.sleep(0.05); motors_off()
                 elif len(parts) == 4 and parts[0] == "m": pwm(*map(float, parts[1:]))
+                elif parts and parts[0] == "raw": s.write(bytes(int(b) & 0xFF for b in parts[1:]))
                 elif len(parts) == 2:
                     drive(float(parts[0]), float(parts[1]))
                     moving = parts != ["0", "0"]; last = time.time()
