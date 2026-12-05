@@ -87,3 +87,25 @@ The "object seen" bits (packet 45) turn on at about 6 cm (centre) and 4 cm
 (front). Useful for slowing before contact and for wall following within
 about 15 cm; not a range finder beyond that. The side sensors (L, R) read up
 to 400 from walls beside the robot.
+
+## Shop loop round the workbench (2026-12-04)
+
+`tools/shop_loop.py`: start under the floor camera (AprilCam `buzzkill-7`,
+whose playfield is the x-drive shop frame: metres, +x north, +y west; tag 70
+registered on the buzzkill daemon too), drive round the METAL/WOOD bench
+(x-drive `pis/slam/shop_model/model.json`) east first, past corner cameras
+`angst-1` (laundry corner) and `angst-6` (B-S, tag 7), and back.
+
+First run: all the way round, 14.1 m in 124 s, 6 bumps (4 in the south
+aisle with the bench on the right, 1 at the WELD corner, 1 at the end on
+the SAW bench). Back under the floor camera, odometry was **64.5 cm and
+21° off** (camera (0.00, -0.61) m, heading -67°; odometry (0.09, 0.03),
+-46°). About 1.5°/m of heading drift, worse than on the playfield board
+(under 1°/m): concrete with cracks, and every bump (back off, turn, re-aim)
+adds slip that the encoders count as motion.
+
+To get back under the camera reliably, odometry needs fixes along the way:
+follow the bench edge with the right-side light bumpers (it is on the right
+the whole way round), and reset heading and the cross-aisle coordinate from
+the known edges at each bump; calibrating the corner cameras to the floor
+would give position fixes at the two far corners.
