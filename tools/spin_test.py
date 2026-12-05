@@ -9,9 +9,9 @@ corrected mount is (registered x + e_x, registered y + e_y).
     tools/spin_test.py                 two turns counter-clockwise
     tools/spin_test.py --turns 2 --cw  clockwise
 """
-import argparse, math, subprocess, sys, time
+import argparse, math, time
 import numpy as np
-from goto import Pose, DEFAULT_KEY
+from roomba_link import Pose, Robot
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--turns", type=float, default=2.0)
@@ -22,16 +22,8 @@ ap.add_argument("--camera", default="angst-4")
 ap.add_argument("--host", default="jarl.home")
 a = ap.parse_args()
 
-pose = Pose(a.camera, a.tag)
-pi = subprocess.Popen(["ssh", "-i", DEFAULT_KEY, f"ansible@{a.host}", "sudo -n roomba-drive-server"],
-                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-assert pi.stdout.readline().strip() == "ready", "drive server did not start"
-def send(r, l): pi.stdin.write(f"{r:.0f} {l:.0f}\n"); pi.stdin.flush()
-
-t0 = time.time()
-while not pose.fresh():
-    if time.time() - t0 > 10: sys.exit("tag not seen")
-    time.sleep(0.05)
+pose = Pose(a.camera, a.tag); pose.wait()
+bot = Robot(a.host)
 time.sleep(1.0)
 log = []; last_t = 0; total = 0.0; prev = pose.th
 sgn = -1 if a.cw else 1
@@ -39,7 +31,7 @@ try:
     t_start = time.time()
     while abs(total) < a.turns * 2 * math.pi:
         if time.time() - t_start > 120: print("timeout"); break
-        send(sgn * a.speed, -sgn * a.speed)
+        bot.drive(sgn * a.speed, -sgn * a.speed)
         if pose.t != last_t:
             last_t = pose.t
             d = (pose.th - prev + math.pi) % (2 * math.pi) - math.pi
@@ -47,10 +39,7 @@ try:
             log.append((pose.t, pose.x, pose.y, pose.th))
         time.sleep(0.05)
 finally:
-    send(0, 0); pi.stdin.write("q\n"); pi.stdin.close()
-    try: pi.wait(timeout=5)
-    except subprocess.TimeoutExpired: pi.kill()
-    pose.p.terminate()
+    bot.close(); pose.close()
 
 a_ = np.array(log)
 xy = a_[:, 1:3]; th = a_[:, 3]
