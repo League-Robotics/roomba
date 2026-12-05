@@ -129,7 +129,7 @@ from a face that is in the map, so it resets the cross-side coordinate; the
 drift between two touches of one face gives odometry's heading error,
 which is corrected. An unplanned bench bump counts as a touch too, and the
 robot turns a full 45 deg away (turning only 20 deg left it pushing back
-into the bench). Back under the floor camera, the camera drives the last
+into the bench). Back under the floor camera, the camera drove the last
 stretch home.
 
 | run | taps | other bumps | time | odometry error at home |
@@ -145,12 +145,14 @@ slack. With 70 cm of creep every tap landed; the first taps found odometry
 3-13 cm off across the side, and heading corrections were 1-2 deg on the
 first two sides.
 
-The serial stream from the Create stopped twice in mid-run, both times
-after 10+ m of driving late in a long session; the second time the Pi
-dropped off the network as well, which points at the battery (the Pi runs
-from it). `bench_loop.py` now stops when no encoder frame has arrived for
-0.5 s instead of driving on a frozen pose.
+The stream from the robot stopped twice in mid-run. It was not the battery:
+the Pi's Wi-Fi had power saving on, the access point dropped it as inactive
+(reason 4) about every 5 minutes, and one drop during a run took 25 minutes
+to recover, taking the ssh link to the drive server with it. The playbook
+now turns Wi-Fi power saving off (NetworkManager `wifi.powersave = 2`).
+`bench_loop.py` also stops when no encoder frame has arrived for 0.5 s
+instead of driving on a frozen pose.
 
-Next: watch the battery (packets 25/26) and stop the run before it fades;
-calibrate the corner cameras to the floor for position fixes at the far
-corners.
+The shop cameras have since been taken down. Next: start from a known
+pose found by touch (for example square up on tag 5's face) instead of the
+floor camera, and finish on odometry and taps alone.

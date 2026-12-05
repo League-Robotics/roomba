@@ -53,6 +53,17 @@
         dest: /usr/local/bin/roomba-drive-server
         mode: "0755"
 
+    # With power saving on, the access point drops the Pi as inactive every
+    # few minutes (reason 4), and one drop took 25 min to recover mid-run.
+    - name: Wi-Fi power saving off
+      ansible.builtin.copy:
+        dest: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
+        content: |
+          [connection]
+          wifi.powersave = 2
+        mode: "0644"
+      notify: Reboot
+
   handlers:
     - name: Reboot
       ansible.builtin.reboot:
