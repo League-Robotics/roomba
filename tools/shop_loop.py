@@ -35,7 +35,7 @@ class Odom:
     """Integrates the encoder stream from Robot.log into (x, y, th), metres/rad."""
     def __init__(self, bot, x, y, th):
         self.bot, self.x, self.y, self.th = bot, x, y, th
-        self.i = len(bot.log); self.le = self.re = None; self.path = 0.0
+        self.i = len(bot.log); self.le = self.re = None; self.path = 0.0; self.t_frame = time.time()
         self.lock = threading.Lock()
         threading.Thread(target=self._run, daemon=True).start()
     def _run(self):
@@ -43,7 +43,8 @@ class Odom:
             log = self.bot.log
             while self.i < len(log):
                 f = log[self.i][1]; self.i += 1
-                if 43 not in f: continue
+                if not isinstance(f.get(43), int) or not isinstance(f.get(44), int): continue
+                self.t_frame = time.time()
                 if self.le is None: self.le, self.re = f[43], f[44]; continue
                 dl, dr = wrap16(f[43] - self.le), wrap16(f[44] - self.re)
                 self.le, self.re = f[43], f[44]
@@ -56,6 +57,13 @@ class Odom:
             time.sleep(0.01)
     def get(self):
         with self.lock: return self.x, self.y, self.th
+    def set_axis(self, ax, value):
+        """Overwrite one coordinate (0 = x, 1 = y), e.g. from touching a known face."""
+        with self.lock:
+            if ax == 0: self.x = value
+            else: self.y = value
+    def adjust(self, dth=0.0):
+        with self.lock: self.th += dth
 
 def camera_fix(camera="buzzkill-7", tag=70, secs=20, need=3):
     """Median robot pose from the floor camera over up to `secs` (m, m, rad)."""

@@ -104,8 +104,53 @@ the SAW bench). Back under the floor camera, odometry was **64.5 cm and
 (under 1°/m): concrete with cracks, and every bump (back off, turn, re-aim)
 adds slip that the encoders count as motion.
 
-To get back under the camera reliably, odometry needs fixes along the way:
-follow the bench edge with the right-side light bumpers (it is on the right
-the whole way round), and reset heading and the cross-aisle coordinate from
-the known edges at each bump; calibrating the corner cameras to the floor
-would give position fixes at the two far corners.
+### What the bench looks like to the sensors
+
+The bench faces do not show to the light bumpers: driving along the north
+face 5-15 cm away, every light signal stayed at 10 or below
+(`tools/bench_probe.py`); they are dark and absorb the IR. The bumper does
+find them: a slow touch test put the north face at x = -1.18 m (map -1.19).
+So the bench can only be sensed by touching it.
+
+### Touch following (`tools/bench_follow.py`): did not work
+
+Steering slightly into the face so the robot touched it every few tens of
+cm, each touch resetting the cross-aisle coordinate. In practice it bumped
+over and over at the same places (each bump turned it a little, the next
+push turned it back), and got stuck at the bench's NW corner.
+
+### Straight lines and deliberate taps (`tools/bench_loop.py`): works
+
+Each side is a straight line 20 cm clear of the face at 200 mm/s on
+odometry. Twice per side the robot stops, turns 45 deg toward the face,
+creeps in at 80 mm/s until the bumper touches (up to 70 cm of creep), and
+backs out the same way. A touch puts the centre one bumper radius (17.3 cm)
+from a face that is in the map, so it resets the cross-side coordinate; the
+drift between two touches of one face gives odometry's heading error,
+which is corrected. An unplanned bench bump counts as a touch too, and the
+robot turns a full 45 deg away (turning only 20 deg left it pushing back
+into the bench). Back under the floor camera, the camera drives the last
+stretch home.
+
+| run | taps | other bumps | time | odometry error at home |
+|---|---|---|---|---|
+| 10 cm clear, 30 deg taps, max 40 cm creep | 7 (2 missed) | stream froze at the NW corner | - | - |
+| resumed from the west face by hand | 2 | 53 (20 deg turn-away) | 149 s | 85 cm, 49 deg |
+| 20 cm clear, 45 deg taps, max 45 cm creep | 6 (4 missed) | 1 | 205 s | **21 cm, 12 deg** (then 1 cm by camera) |
+| as above, max 70 cm creep | 5, none missed | 1 | stream stopped on the south side | - |
+
+The misses in the third run were margin: 45 cm of creep at 45 deg reaches
+32 cm across, and the line is 20 cm out, so odometry only had 3.5 cm of
+slack. With 70 cm of creep every tap landed; the first taps found odometry
+3-13 cm off across the side, and heading corrections were 1-2 deg on the
+first two sides.
+
+The serial stream from the Create stopped twice in mid-run, both times
+after 10+ m of driving late in a long session; the second time the Pi
+dropped off the network as well, which points at the battery (the Pi runs
+from it). `bench_loop.py` now stops when no encoder frame has arrived for
+0.5 s instead of driving on a frozen pose.
+
+Next: watch the battery (packets 25/26) and stop the run before it fades;
+calibrate the corner cameras to the floor for position fixes at the far
+corners.
