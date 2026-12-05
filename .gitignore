@@ -1,8 +1,28 @@
+# Built SD card images: they hold the Wi-Fi password and a password hash
 build/
-.env
 *.img
 *.img.xz
-.DS_Store
-# dotconfig — assembled env files contain decrypted secrets
+
+# dotconfig: assembled env files contain decrypted secrets
+.env
 .env.*
 !.env.example
+# decrypted SSH keys, if `dotconfig key load` is ever used here
+config/files/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Ansible
+*.retry
+
+# Run logs written by tools/ (default output names)
+odom-run*.json
+wall*.json
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/

@@ -1,7 +1,9 @@
 # Roomba robots
 
-League robots built on old iRobot Create bases (about 2013), driven over
-serial by a Raspberry Pi 3 Model B riding on top.
+League robots built on iRobot Create 2 bases (the programmable Roomba 600),
+driven over serial by a Raspberry Pi 3 Model B riding on top, through an
+interface board on the Pi's header. The garage's overhead AprilCam cameras
+give their position.
 
 Names follow the Busboom network's naming schemes. The **robot** has a
 monster name and address (192.168.4.100–.119 on the Robot_Garage Wi-Fi), for
@@ -86,8 +88,33 @@ gitignored. Never commit an image or `.env`.
 | `image/build-image.sh` | Build `build/<pi>.img`: stock Pi OS plus the Pi's cloud-init seed |
 | `image/write-card.sh` | Write an image to an SD card, with safety checks |
 | `image/common.sh` | Network settings, secret lookup, inventory lookup |
-| `tools/goto.py` | Drive a robot through field waypoints, steering by AprilCam (runs on the Mac) |
+| `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): drive, seek dock and motor commands in, sensor stream out, stop watchdog |
+| `tools/roomba_link.py` | Mac side: `Robot` (the drive server over ssh) and `Pose` (AprilCam tag stream) |
+| `tools/goto.py` | Drive through field waypoints, steering by AprilCam |
 | `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
-| `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): wheel speeds from stdin, with a stop watchdog |
+| `tools/odom_test.py`, `odom_fit.py`, `odom_laps.py` | Odometry calibration run, fit, and lap drift test |
+| `tools/wall_test.py` | Creep at a wall: bumpers and light-bumper range |
 | `ansible/` | Inventory (the list of robots and their Pis) and playbooks, run as the `ansible` user |
 | `config/` | dotconfig store; `dotconfig load` makes `.env` (gitignored) |
+| `docs/` | Notes, below; `docs/reference/` holds the iRobot manuals and app note |
+
+## Docs
+
+- [Programming the Create 2](docs/programming-the-create.md): protocol, commands, sensor packets, libraries
+- [Interface board](docs/roomba-raspberry-interface-board.md): the Archie Systems Pi adapter
+- [minotaur](docs/minotaur.md): the first robot: AprilCam tag mount, serial link, history
+- [Odometry, docking and sensors](docs/odometry-and-sensors.md): measured constants, docking, sensor survey
+
+## Driving
+
+`ansible-playbook playbooks/site.yml` sets the Pi up for the Create (serial
+port on the interface board, `roomba-drive-server`). Then, from `tools/` on
+the Mac, with the robot awake (press Clean if it has been idle about 5
+minutes):
+
+```bash
+python3 goto.py 30,-15 30,15 -30,15 -30,-15 0,0     # field cm, AprilCam-steered
+```
+
+From Python, `roomba_link.Robot` drives (`drive(right, left)` in mm/s,
+`cmd("seek")` to dock, `motors(...)`) and streams sensors (`.sensors`).
