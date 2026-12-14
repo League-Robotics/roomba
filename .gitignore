@@ -26,3 +26,6 @@ wall*.json
 .DS_Store
 .vscode/
 .idea/
+
+# Viewer pieces, rebuilt by cad/viewer-src/build.sh
+cad/viewer-src/stl/

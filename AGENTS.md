@@ -16,4 +16,9 @@ Read [README.md](README.md) first.
   SOPS-encrypted in `config/` (`dotconfig load` writes `.env`); the Wi-Fi
   password comes from busboom-home-network's `.env`. Images in `build/` contain
   them: never commit `build/` or any `.img`.
+- **Designing parts (`cad/`):** first read the garage's
+  [design guidelines](http://robot-garage.home/cad-design-projects/guidelines).
+  Show every design in the 3D viewer (`cad/viewer-src/build.sh`, then give the
+  user the `http://127.0.0.1:8776/...` link from `cad/serve.sh`), never as a
+  bare STL.
 - Make changes on the Pis with Ansible (`ansible/playbooks/`), not by hand.

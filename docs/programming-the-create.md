@@ -282,6 +282,8 @@ the tables above if we want them to see the bytes.
 |---|---|
 | [create2-open-interface-2021.pdf](reference/create2-open-interface-2021.pdf) | **Our spec.** Create 2 / Roomba 600 OI, last updated 2021-04-13. Commands, sensors, dimensions, screw bosses, the changes from Create 1 (Appendix A) and firmware bugs (Appendix B). |
 | [create2-serial-to-3v3-logic.pdf](reference/create2-serial-to-3v3-logic.pdf) | iRobot app note: level shifter and buck converter for powering a Pi from the robot |
+| [create2-anatomy.pdf](reference/create2-anatomy.pdf) | iRobot: modules, sensors, screw bosses |
+| [create2-battery-power.pdf](reference/create2-battery-power.pdf) | iRobot: power from the serial port (2 W) and from the brush and vacuum motor outputs (6.5–17 W) |
 | [create1-open-interface-v2.pdf](reference/create1-open-interface-v2.pdf) | Original Create OI spec (2006) |
 | [create1-users-manual.pdf](reference/create1-users-manual.pdf) | Original Create manual |
 | [create1-command-module-manual-v2.pdf](reference/create1-command-module-manual-v2.pdf) | Original Create's AVR Command Module. Background only. |

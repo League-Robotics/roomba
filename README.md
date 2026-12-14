@@ -97,6 +97,8 @@ gitignored. Never commit an image or `.env`.
 | `tools/wall_test.py` | Creep at a wall: bumpers and light-bumper range |
 | `ansible/` | Inventory (the list of robots and their Pis) and playbooks, run as the `ansible` user |
 | `config/` | dotconfig store; `dotconfig load` makes `.env` (gitignored) |
+| `viewer/` | Built 3D viewer pages for our parts; open with `cad/serve.sh` |
+| `cad/` | Models and templates for making parts: bin, faceplate, body ([cad/README.md](cad/README.md)) |
 | `docs/` | Notes, below; `docs/reference/` holds the iRobot manuals and app note |
 
 ## Docs
