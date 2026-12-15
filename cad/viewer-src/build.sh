@@ -9,7 +9,7 @@ openscad=$(command -v openscad || echo /Applications/OpenSCAD.app/Contents/MacOS
 
 pieces() {
   case $1 in
-    bin_bottom)   echo "shell standoffs arduino caster screws pi_board pi_ports pi_header pi_chips latch original" ;;
+    bin_bottom)   echo "shell fit_test standoffs arduino caster screws pi_board pi_ports pi_header pi_chips latch original" ;;
     bin_fit_test) echo "fit_test screws latch" ;;
   esac
 }

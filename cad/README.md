@@ -40,12 +40,13 @@ no-caster model; small fillets are left out.
 | File | What | Bambu A1, 0.2 mm, PLA |
 |---|---|---|
 | `print/bin_fit_test.stl` | Top 9.5 mm only: outline, rear curve, six screws, two sockets | 36 g, 1 h 10, no supports |
-| `print/bin_bottom_pi.stl` | Whole bin bottom with Pi 3 B standoffs (M2.5 into plastic) | 113 g, 3 h 35, supports on |
+| `print/bin_bottom_pi.stl` | Whole bin bottom with Pi 3 B standoffs (M2.5 into plastic) | 104 g, 3 h 27, no supports: the slicer would put them up the six screw recesses. The back slope underneath is 60° from vertical and prints without |
+| `print/bin_latch.stl` | iRobot's latch (`bin/c2binlatch.stl`), turned to print the way it is installed. Holds the release button in once the vacuum module is out | 18.5 g, 1 h 20, supports on, from the plate only |
 
-Print both as they load, flat side down. The six screws enter from below; a
+Print them as they load: the bin parts flat side down, the latch top up. The six screws enter from below; a
 0.25 mm skin closes each recess so it bridges, so push the screw through it.
 If screws or pegs are tight, raise `hole_comp` (0.1 adds 0.2 mm to diameters).
-Not test-fitted yet.
+The fit test fitted the real top half (December 2026).
 
 Rebuild (or open the file and use the Customizer):
 
