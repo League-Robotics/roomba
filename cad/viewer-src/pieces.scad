@@ -42,3 +42,5 @@ else if (piece == "pi_chips")  pi() pi_chips();
 else if (piece == "latch")     irobot("../bin/c2binlatch.stl");
 else if (piece == "original")  irobot("../bin/c2binbottomwithoutcaster.stl");
 else if (piece == "fit_test")  fit_test();
+else if (piece == "rivets")    for (p = lego_holes) rivet_post(p);
+else if (piece == "lego_plate") lego_plate();

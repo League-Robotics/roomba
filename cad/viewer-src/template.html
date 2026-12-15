@@ -125,6 +125,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       <nav class="nav" aria-label="Pages">
         <a href="bin_bottom.html" id="nav-bin_bottom">Bin bottom</a>
         <a href="bin_fit_test.html" id="nav-bin_fit_test">Fit test</a>
+        <a href="bin_lego.html" id="nav-bin_lego">Lego plate</a>
       </nav>
       <h1 id="title"></h1>
       <p class="sub" id="sub"></p>
@@ -195,6 +196,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
   const GROUPS = [
     { name: 'Print', items: [
       { id: 'shell', label: 'Bin bottom', note: 'The body; everything that makes it fit is iRobot\'s geometry', mode: VIEW.variant === 'bin_bottom' ? 'ghost' : 'on', move: -1, meshes: [['shell', '#e2dccf']] },
+      { id: 'rivets', label: 'Rivet posts', note: '4, Ø4.5, 11 mm above the plate: melt the tops over', move: -1, meshes: [['rivets', '#c9b98f']] },
       { id: 'standoffs', label: 'Pi standoffs', note: '4 posts, 58 × 49; Ø2.05 pilot for M2.5', move: -1, meshes: [['standoffs', '#c9b98f']] },
       { id: 'fit', label: 'Fit test', note: VIEW.variant === 'bin_bottom' ? 'Printed (green): only the top 9.5 mm of the bin bottom' : 'Outline, rear curve, 6 screws, 2 sockets', move: -1, meshes: [['fit_test', VIEW.variant === 'bin_bottom' ? '#3fd35a' : '#e2dccf']] },
     ]},
@@ -202,6 +204,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       { id: 'board', label: 'Raspberry Pi 3 B', note: 'Nominal size, not measured', move: 1, meshes: [['pi_board', '#1d6b3a'], ['pi_chips', '#2f3133']] },
       { id: 'ports', label: 'Pi ports', note: 'USB and Ethernet face the rear wall', move: 1, meshes: [['pi_ports', '#c4c7ca']] },
       { id: 'header', label: 'Pi header', note: 'On the side with the wall opening', move: 1, meshes: [['pi_header', '#232527']] },
+      { id: 'plate', label: 'Your Lego plate (not printed)', note: '19 × 11, 152 × 88 mm: shown only to check the posts line up', mode: 'ghost', move: 1, meshes: [['lego_plate', '#d63b2f']] },
       { id: 'screws', label: 'Case screws', note: '6, from below. Positions are right; size is a guess', mode: VIEW.variant === 'bin_fit_test' ? 'on' : 'off', move: -2, meshes: [['screws', '#7f868d']] },
     ]},
     { name: 'Options, not in the print file', items: [

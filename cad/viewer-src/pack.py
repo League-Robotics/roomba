@@ -34,6 +34,8 @@ for f in sorted(os.listdir(stl_dir)):
 main, title, sub = {
     'bin_bottom': ('shell', 'Create 2 bin bottom, Pi version',
                    'Our printable bin bottom, with a Raspberry Pi 3 B on its standoffs. Not printed yet.'),
+    'bin_lego': ('shell', 'Create 2 bin bottom, Lego version',
+                 'Four posts through the corner holes of a 19 x 11 hole Lego plate (8 mm grid, no studs), 11 mm proud to melt into rivets.'),
     'bin_fit_test': ('fit_test', 'Create 2 bin fit test',
                      'The top 9.5 mm of the bin bottom: print this first, and screw it to the real top half.'),
 }[variant]

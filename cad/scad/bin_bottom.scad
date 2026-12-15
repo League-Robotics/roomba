@@ -11,7 +11,7 @@
 // "bin" is the real part; "fit_test" is only the top 9 mm, to check the fit
 part = "bin"; // [bin, fit_test, none]
 // Standoffs on the floor
-electronics = "pi"; // [pi, pi_arduino, original, none]
+electronics = "pi"; // [pi, pi_arduino, original, lego, none]
 // Rear caster housing
 caster = false;
 
@@ -23,6 +23,16 @@ hole_comp = 0;
 bridge_skin = 0.25;
 // Standoff pilot hole, dia. 2.05 = M2.5 cut straight into the plastic
 pilot_d = 2.05;
+
+/* [Lego plate] */
+// The plate, in holes (always odd): across the bin, front to back
+lego_n = [19, 11];
+// Plate thickness without studs (Lego: 3.2)
+lego_t = 3.2;
+// Rivet post diameter (Lego holes are 4.8)
+rivet_d = 4.5;
+// How far each post stands above the plate, to melt over
+rivet_out = 11;
 
 /* [Hidden] */
 $fn = 64;
@@ -75,6 +85,27 @@ standoffs = electronics == "pi"         ? pi_holes
           : [];
 
 caster_at = [0, -115];
+
+// Lego plate: holes on an 8 mm grid, half a pitch in from each edge; no studs.
+// Centred across the bin and front to back
+// between the front wall (y = -23) and the rear wall at the plate's corners
+lego_pitch = 8;
+lego_size  = lego_n * lego_pitch;
+lego_x0    = -lego_size.x / 2;
+lego_back  = -sqrt(pow(143.5, 2) - pow(lego_size.x / 2, 2));   // inner rear wall at the plate's corners
+lego_y0    = (-23 + lego_back) / 2 - lego_size.y / 2;
+function lego_hole(i, j) = [lego_x0 + lego_pitch * (i + 0.5), lego_y0 + lego_pitch * (j + 0.5)];
+lego_holes = [for (i = [0, lego_n.x - 1], j = [0, lego_n.y - 1]) lego_hole(i, j)];   // the corners
+
+module rivet_post(p) translate([p.x, p.y, z_floor - 1])
+    cylinder(h = 1 + lego_t + rivet_out, d = rivet_d);
+
+// The plate itself, for the viewer and the fit check (not printed)
+module lego_plate() difference() {
+    translate([lego_x0, lego_y0, z_floor]) cube([lego_size.x, lego_size.y, lego_t]);
+    for (i = [0:lego_n.x - 1], j = [0:lego_n.y - 1])
+        translate([lego_hole(i, j).x, lego_hole(i, j).y, z_floor - 1]) cylinder(h = 10, d = 4.8, $fn = 24);
+}
 
 // ---- helpers ----
 
@@ -221,6 +252,7 @@ module bin() {
         if (caster) caster_hollow();
     }
     for (p = standoffs) standoff(p);
+    if (electronics == "lego") for (p = lego_holes) rivet_post(p);
 }
 
 // Top 9 mm of the bin on a thin web: outline, rear curve, the six screws and
