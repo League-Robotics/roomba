@@ -12,7 +12,7 @@ Norse god; use that for ssh and Ansible. The Pi answers on both addresses.
 
 | Robot | Robot address | Pi | Pi address | Notes |
 |---|---|---|---|---|
-| minotaur | 192.168.4.108 | jarl (3 Model B) | 192.168.4.154 | first robot; card flashed 2026-12-04 |
+| minotaur | 192.168.4.108 | kjarr (3 Model B) | 192.168.4.158 | first robot; named kjarr 2026-12-15 (was jarl) |
 
 ## Making an SD card
 
@@ -29,14 +29,14 @@ proj/home-projects/busboom-home-network      # run `dotconfig load` there once
 1. **Build the image** (no sudo, no card; about 10 s after the first download):
 
    ```bash
-   image/build-image.sh jarl            # -> build/jarl.img
+   image/build-image.sh kjarr            # -> build/kjarr.img
    ```
 
    It takes Raspberry Pi OS Lite 64-bit (downloaded once to `~/Downloads`,
    checksum verified) and writes cloud-init files onto the boot partition, so
    the first boot sets up:
 
-   - hostname `jarl`, static address on `Robot_Garage` Wi-Fi plus the robot's
+   - hostname `kjarr`, static address on `Robot_Garage` Wi-Fi plus the robot's
      address (minotaur); Ethernet on DHCP
    - SSH on, password logins allowed
    - user **`jtl`** with the shared school password (`DEFAULT_PASSWORD`), in
@@ -44,13 +44,13 @@ proj/home-projects/busboom-home-network      # run `dotconfig load` there once
    - user **`ansible`**, fleet key only, passwordless sudo, for updates
 
    Preview the cloud-init files without building:
-   `image/build-image.sh jarl --render-only /tmp/jarl-boot`
+   `image/build-image.sh kjarr --render-only /tmp/kjarr-boot`
 
 2. **Write the card:**
 
    ```bash
    image/write-card.sh --detect                                  # find the card
-   image/write-card.sh jarl -d /dev/diskN --confirm /dev/diskN
+   image/write-card.sh kjarr -d /dev/diskN --confirm /dev/diskN
    ```
 
    It refuses internal disks, anything over 130 GB, and a `--confirm` that
@@ -60,10 +60,10 @@ proj/home-projects/busboom-home-network      # run `dotconfig load` there once
    Then:
 
    ```bash
-   ssh jtl@jarl.home                                 # or jtl@minotaur.home
+   ssh jtl@kjarr.home                                 # or jtl@minotaur.home
    cd ansible
-   ansible jarl -m ping                              # as the ansible user
-   ansible-playbook playbooks/site.yml --limit jarl
+   ansible kjarr -m ping                              # as the ansible user
+   ansible-playbook playbooks/site.yml --limit kjarr
    ```
 
    For Ansible, decrypt the fleet key once in busboom-home-network:

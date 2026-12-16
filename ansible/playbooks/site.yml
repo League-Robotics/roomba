@@ -1,5 +1,5 @@
 # Baseline for every Roomba Pi. Run after the first boot of a fresh card:
-#   cd ansible && ansible-playbook playbooks/site.yml --limit jarl
+#   cd ansible && ansible-playbook playbooks/site.yml --limit kjarr
 - name: Roomba Pi baseline
   hosts: roombas
   become: true

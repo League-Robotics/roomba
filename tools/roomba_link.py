@@ -3,7 +3,7 @@ its Pi (tools/drive_server.py, installed as roomba-drive-server).
 
     from roomba_link import Pose, Robot
     pose = Pose("angst-4", 70)          # .x .y (cm) .th (rad) .t .fresh()
-    bot = Robot("jarl.home")            # .drive(r, l) .cmd("seek") .sensors .log
+    bot = Robot("kjarr.home")            # .drive(r, l) .cmd("seek") .sensors .log
     ...
     bot.close(); pose.close()
 """
@@ -48,7 +48,7 @@ class Pose:
 class Robot:
     """The drive server over ssh. .sensors is the latest frame, .log all of them
     as (mac time, frame dict with int packet ids)."""
-    def __init__(self, host="jarl.home", user="ansible", key=DEFAULT_KEY):
+    def __init__(self, host="kjarr.home", user="ansible", key=DEFAULT_KEY):
         cmd = ["ssh"] + (["-i", key] if key and os.path.exists(key) else []) + \
               [f"{user}@{host}", "sudo -n roomba-drive-server"]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)

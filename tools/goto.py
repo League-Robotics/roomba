@@ -2,7 +2,7 @@
 """Drive a Roomba through field waypoints, steering by its AprilCam pose.
 
     tools/goto.py 25,-15 25,15 -25,15 -25,-15
-    tools/goto.py --tag 70 --camera angst-4 --host jarl.home 0,0
+    tools/goto.py --tag 70 --camera angst-4 --host kjarr.home 0,0
     tools/goto.py 0,0@90        # then turn to face 90 deg
 
 Runs on the Mac; wheel speeds go to roomba-drive-server on the Pi.
@@ -50,7 +50,7 @@ def main():
     ap.add_argument("waypoints", nargs="+", help="x,y in field cm, optionally @heading_deg")
     ap.add_argument("--tag", type=int, default=70)
     ap.add_argument("--camera", default="angst-4")
-    ap.add_argument("--host", default="jarl.home")
+    ap.add_argument("--host", default="kjarr.home")
     a = ap.parse_args()
     pose = Pose(a.camera, a.tag); pose.wait()
     bot = Robot(a.host)

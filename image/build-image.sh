@@ -17,9 +17,9 @@
 # any other card writer. No sudo, no card needed.
 #
 # Usage:
-#   image/build-image.sh jarl                  build build/jarl.img
-#   image/build-image.sh jarl --render-only D  write the cloud-init files to D only
-#   image/build-image.sh jarl -m FILE.img.xz   use this base image
+#   image/build-image.sh kjarr                  build build/kjarr.img
+#   image/build-image.sh kjarr --render-only D  write the cloud-init files to D only
+#   image/build-image.sh kjarr -m FILE.img.xz   use this base image
 #
 # Name, addresses and model come from ansible/inventory. Secrets come from the
 # environment, this repo's .env (`dotconfig load`), or busboom-home-network's

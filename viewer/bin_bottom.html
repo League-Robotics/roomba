@@ -126,6 +126,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
         <a href="bin_bottom.html" id="nav-bin_bottom">Bin bottom</a>
         <a href="bin_fit_test.html" id="nav-bin_fit_test">Fit test</a>
         <a href="bin_lego.html" id="nav-bin_lego">Lego plate</a>
+        <a href="plate_frame.html" id="nav-plate_frame">Plate frame</a>
       </nav>
       <h1 id="title"></h1>
       <p class="sub" id="sub"></p>
@@ -169,7 +170,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
     <div class="axes">
       <b>x</b> 0 at the robot's centre; +x is the robot's right<br>
       <b>y</b> 0 at the robot's centre; +y forward, −y to the rear<br>
-      <b>z</b> up; 0 is where the bin's two halves meet
+      <b>z</b> up; <span id="zero">0 is where the bin's two halves meet</span>
     </div>
   </aside>
 
@@ -193,7 +194,31 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
 <script>
 (() => {
   // ---------- parts ----------
-  const GROUPS = [
+  const FRAME_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'fleft', label: 'Left part', note: 'About 18 g. 24 pin holes on 5 islands; 4 mm rails between. 4 screws', move: 0, meshes: [['frame_left', '#e2dccf']] },
+      { id: 'fmiddle', label: 'Middle part', note: 'About 24 g. Crosses the button panel behind the ring; 32 pin holes. 3 screws, over the robot\'s body bosses', move: 0, meshes: [['frame_middle', '#cdd9e6']] },
+      { id: 'fright', label: 'Right part', note: 'About 18 g. 24 pin holes; rails cross the cable channel. 5 screws', move: 0, meshes: [['frame_right', '#e2dccf']] },
+      { id: 'links', label: 'Joining pins', note: '2L pins, 4 each side, sideways through the joint islands 6 mm up', move: 0, meshes: [['link_pins', '#4a7bd1']] },
+    ]},
+    { name: 'Panels (pick one)', items: [
+      { id: 'three', label: 'Three panels, 33 × 19', note: 'Front edge at y = +12, just ahead of the centre', mode: 'off', move: 1, meshes: [['panels_three', '#f2c21b']] },
+      { id: 'middle', label: 'One panel, middle', note: 'The middle one of the three', mode: 'off', move: 1, meshes: [['panel_middle', '#f2c21b']] },
+      { id: 'sfront', label: 'One panel sideways, front', note: '19 across: rows y = 8 to −72, inside the robot', mode: 'off', move: 1, meshes: [['panel_side_front', '#f2c21b']] },
+      { id: 'srear', label: 'One panel sideways, rear', note: 'Rows y = −48 to −128', mode: 'off', move: 1, meshes: [['panel_side_rear', '#f2c21b']] },
+    ]},
+    { name: 'On the robot', items: [
+      { id: 'faceplate', label: 'Faceplate', note: 'Outline from iRobot\'s drill template; thickness a guess', move: -1, meshes: [['faceplate', '#9bc53d']] },
+      { id: 'buttons', label: 'Button panel', note: 'Taken as flush with the faceplate (you: flat)', move: -1, meshes: [['button_panel', '#2f3133']] },
+      { id: 'btns', label: 'Buttons', note: 'SPOT/CLEAN/DOCK ring, r 28: 5 mm clear. SCHEDULE/CLOCK: the middle part is cut back 1.5 mm over them', move: -1, meshes: [['buttons', '#c4c7ca']] },
+      { id: 'screws', label: 'Screws, 12', note: 'All #4 × 3/8 self-tapping, up from under the faceplate: 9 at the drill marks, 3 over the robot\'s body bosses behind SCHEDULE/CLOCK. The tenth mark is cut by the left cable hole', move: -2, meshes: [['screws', '#7f868d']] },
+      { id: 'channel', label: 'Cable channel', note: '17 wide, open from above: only 4 mm rails cross it. The plug lifts out and goes down the grommet', move: 0, meshes: [['channel', '#e8743b']] },
+      { id: 'plug', label: 'Serial plug', note: 'Right-angle mini-DIN, 13 tall (measured): 7 under the panels', move: 0, meshes: [['serial_plug', '#232527']] },
+      { id: 'cable', label: 'Cable', note: 'Along the channel over the rails, down the grommet', move: 0, meshes: [['cable', '#232527']] },
+      { id: 'grommet', label: 'Grommet', note: 'In the right safe cutting area; position from the photo', move: -1, meshes: [['grommet', '#232527']] },
+    ]},
+  ];
+  const BIN_GROUPS = [
     { name: 'Print', items: [
       { id: 'shell', label: 'Bin bottom', note: 'The body; everything that makes it fit is iRobot\'s geometry', mode: VIEW.variant === 'bin_bottom' ? 'ghost' : 'on', move: -1, meshes: [['shell', '#e2dccf']] },
       { id: 'rivets', label: 'Rivet posts', note: '4, Ø4.5, 11 mm above the plate: melt the tops over', move: -1, meshes: [['rivets', '#c9b98f']] },
@@ -216,6 +241,8 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       { id: 'latch', label: 'iRobot\'s latch', note: 'Sits in the top half; shows how far up that goes', mode: 'off', move: 1, meshes: [['latch', '#8fb6dd']] },
     ]},
   ];
+  const GROUPS = VIEW.variant === 'plate_frame' ? FRAME_GROUPS : BIN_GROUPS;
+  if (VIEW.variant === 'plate_frame') document.getElementById('zero').textContent = '0 on the faceplate\'s top; the panels sit at 20';
   // keep only the parts this version has
   GROUPS.forEach(g => { g.items = g.items.filter(it => it.meshes.every(([m]) => MESHES[m])); });
   for (let i = GROUPS.length - 1; i >= 0; i--) if (!GROUPS[i].items.length) GROUPS.splice(i, 1);

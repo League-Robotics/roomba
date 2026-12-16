@@ -36,6 +36,8 @@ main, title, sub = {
                    'Our printable bin bottom, with a Raspberry Pi 3 B on its standoffs. Not printed yet.'),
     'bin_lego': ('shell', 'Create 2 bin bottom, Lego version',
                  'Four posts through the corner holes of a 19 x 11 hole Lego plate (8 mm grid, no studs), 11 mm proud to melt into rivets.'),
+    'plate_frame': ('frame_middle', 'Plate frame: LEGO panels on the faceplate',
+                    'Three printed parts pinned together: 20 mm islands with LEGO pin holes, joined by 4 mm rails, screwed up from under the faceplate. A clear channel takes the serial cable to the grommet. 2L pins in the islands hold 11 x 19 panels: three side by side, one in the middle, or one turned sideways. Third draft, not printed.'),
     'bin_fit_test': ('fit_test', 'Create 2 bin fit test',
                      'The top 9.5 mm of the bin bottom: print this first, and screw it to the real top half.'),
 }[variant]

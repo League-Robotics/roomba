@@ -19,7 +19,7 @@ ap.add_argument("--cw", action="store_true")
 ap.add_argument("--speed", type=float, default=60.0, help="wheel speed, mm/s")
 ap.add_argument("--tag", type=int, default=70)
 ap.add_argument("--camera", default="angst-4")
-ap.add_argument("--host", default="jarl.home")
+ap.add_argument("--host", default="kjarr.home")
 a = ap.parse_args()
 
 pose = Pose(a.camera, a.tag); pose.wait()

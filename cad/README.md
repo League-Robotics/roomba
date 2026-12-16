@@ -59,6 +59,66 @@ $O --backend=manifold -o cad/print/bin_bottom_pi.stl cad/scad/bin_bottom.scad
 `caster=true` adds iRobot's rear caster housing. In our files +x is the
 robot's **right**, +y forward, +z up; iRobot's files below differ.
 
+## Plate frame (third draft, not printed)
+
+[scad/plate_frame.scad](scad/plate_frame.scad): three printed parts (left,
+middle, right) joined by 2L pins, that hold LEGO 11 × 19 panels (39369) on
+2L pins: 20 mm islands with pin holes, joined by 4 mm rails.
+Viewer: `http://127.0.0.1:8776/viewer/plate_frame.html`; plan of the four
+panel arrangements: `http://127.0.0.1:8776/cad/plate_frame_plan.png`.
+
+What Eric asked for (2026-12-15), in order: three panels side by side, the
+19 side along the robot (33 × 19 holes), reaching just past the centre to the
+CLEAN button; or one panel in the middle; or one turned sideways in the
+middle. Panels' underside 20 up (he said 15 first). Screws up from under the
+faceplate through the drill marks, all the same, so the parts print flat.
+Room for the serial cable. Then: the button panel is flat, so cross it,
+keeping off the SPOT/CLEAN/DOCK ring (over SCHEDULE/CLOCK is fine); three
+parts pinned together; screws also over the robot's three body bosses behind
+SCHEDULE/CLOCK. Then: a completely clear cable channel, open from above, so
+the plug can be pushed down the grommet when the bin comes out; about 30 % of
+the holes, in islands at the panels' ends joined by rails about 4 high.
+
+Rejected the same day: heat-set rivets; one piece kept off the button panel
+(the middle panel almost unsupported); screws down from above into the body
+bosses (Eric meant only another screw spot); full-height beams everywhere
+with arches for the cable (the plug could not get out).
+
+- 80 pin holes (the second draft had 206) in islands under the front and
+  rear ends of every arrangement: 80 under three panels, 20 under the middle
+  one, 37 sideways at the front, 22 sideways at the rear.
+- The parts meet at x = ±52. Four horizontal 2L pins join each side to the
+  middle, through the joint islands 6 mm up.
+- 12 screws, all #4 × 3/8 self-tapping (Eric's; 0.12 in across the threads)
+  up from under the faceplate into Ø2.5 pilots 10 deep: 9 drill marks (the
+  tenth, (-89.24, -95.25), is cut by the existing left cable hole) and 3
+  over the body bosses at (±51.82, -66) and (0, -78) (spec p. 6). Drill the
+  faceplate 9/64 in. Mark positions are the Open Interface spec's: Eric
+  measured the outer marks at y = 0 as 223 apart (spec 222.94); the PDF
+  template is drawn 0.8 % small.
+- Cable channel 17 wide (plug Ø12.5) from the serial hole back along x = 75
+  and across to the grommet. Nothing over 4 mm crosses it. The plug stands 13
+  (Eric), so it clears a rail under the 20 mm panels.
+- The middle crosses the button panel behind the ring, 5 clear of it (r 28),
+  cut back 1.5 underneath over SCHEDULE/CLOCK. The panel is taken as flush.
+- Grommet (46.5, -100.4), left hole (-75.4, -97.8), the ring and the
+  SCHEDULE/CLOCK slot (r 53 to 65, |x| < 35) come from the Cabledeck photo
+  fitted to the printed drill marks (±1; ±2 on the panel, which stands proud).
+- Panels' front edge at y = +12 (front row of holes at y = 8).
+- Left 64 × 104, middle 113 × 136, right 64 × 112, 20 high: about 18 g,
+  24 g and 18 g. Each fits the A1 bed flat, no supports.
+  `print/plate_frame_{left,middle,right}.stl`.
+
+[tools/faceplate_from_template.py](tools/faceplate_from_template.py) makes
+`scad/faceplate_data.scad` (the outline) from the drill template.
+[tools/check_plate_frame.py](tools/check_plate_frame.py) checks the parts
+(each one body that fits the bed; on the faceplate or panel, clear of the
+buttons and holes; islands out of the cable channel; not touching each other) and prints the lattice map.
+[tools/plan_plate_frame.py](tools/plan_plate_frame.py) draws the plan.
+`viewer-src/build.sh` also writes the print files. It needs cad-cam-models
+(`proj/CAD/gears`) beside `robot-projects` for the LEGO fits and the panel
+model.
+
 ## Bin bottom, measured from the models
 
 The bin files use the robot's own coordinates: origin at the robot's centre,
