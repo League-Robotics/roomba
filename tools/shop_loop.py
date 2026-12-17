@@ -54,7 +54,9 @@ class Odom:
                     self.x += ds * math.cos(self.th + dth / 2)
                     self.y += ds * math.sin(self.th + dth / 2)
                     self.th += dth; self.path += abs(ds)
+                    self.moved(f.get("t", 0.0), ds, dth)
             time.sleep(0.01)
+    def moved(self, t, ds, dth): pass                  # for subclasses; called with the lock held
     def get(self):
         with self.lock: return self.x, self.y, self.th
     def set_axis(self, ax, value):

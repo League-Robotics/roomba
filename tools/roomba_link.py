@@ -48,9 +48,10 @@ class Pose:
 class Robot:
     """The drive server over ssh. .sensors is the latest frame, .log all of them
     as (mac time, frame dict with int packet ids)."""
-    def __init__(self, host="kjarr.home", user="ansible", key=DEFAULT_KEY):
+    def __init__(self, host=os.environ.get("ROOMBA_HOST", "kjarr.home"), user="ansible", key=DEFAULT_KEY):
         cmd = ["ssh"] + (["-i", key] if key and os.path.exists(key) else []) + \
               [f"{user}@{host}", "sudo -n roomba-drive-server"]
+        if host == "localhost": cmd = ["roomba-drive-server"]          # on the Pi itself (hub_robot.py)
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         if self.p.stdout.readline().strip() != "ready":
             raise RuntimeError("drive server on the Pi did not start")
@@ -60,8 +61,9 @@ class Robot:
     def _read(self):
         for line in self.p.stdout:
             if line.startswith("s "):
-                _, _, js = line.split(" ", 2)
+                _, pi_t, js = line.split(" ", 2)
                 f = {int(k): v for k, v in json.loads(js).items()}
+                f["t"] = float(pi_t)                  # the Pi's clock, shared with roomba-eyes
                 self.sensors = f; self.log.append((time.time(), f))
 
     def cmd(self, c):

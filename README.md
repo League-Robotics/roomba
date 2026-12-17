@@ -90,6 +90,8 @@ gitignored. Never commit an image or `.env`.
 | `image/common.sh` | Network settings, secret lookup, inventory lookup |
 | `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): drive, seek dock and motor commands in, sensor stream out, stop watchdog |
 | `tools/roomba_link.py` | Mac side: `Robot` (the drive server over ssh) and `Pose` (AprilCam tag stream) |
+| `tools/hub_robot.py` | On the Pi (service `roomba-hub`): minotaur on the [Robot Hub](http://robots.home); takes `stop`, `goto`, `dock` |
+| `tools/hub_talk.sh` | Messages to and from other robots on the [Robot Hub](http://robots.home) |
 | `tools/goto.py` | Drive through field waypoints, steering by AprilCam |
 | `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
 | `tools/odom_test.py`, `odom_fit.py`, `odom_laps.py` | Odometry calibration run, fit, and lap drift test |

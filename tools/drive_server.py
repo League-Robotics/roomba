@@ -17,20 +17,22 @@ dropped connection cannot leave the robot driving.
 
 Output: "ready", then one line per sensor frame (every 15 ms):
     s <pi time> <json: packet id -> value>
-Packets: 7 bumps/drops, 17/52/53 IR omni/left/right, 21 charging state,
+Packets: 7 bumps/drops, 18 buttons (1 = Clean), 17/52/53 IR omni/left/right, 21 charging state,
 34 charging sources, 35 OI mode, 43/44 left/right encoder counts (raw,
 unsigned, they roll over), 45 light bumper bits, 46-51 light bump signals
 (L FL CL CR FR R, 0-4095), 28-31 cliff signals (L FL FR R, 0-4095).
 """
-import json, os, select, struct, sys, time
+import fcntl, json, os, select, signal, struct, sys, time
 import serial
 
 WATCHDOG = 0.5
 # packet id -> (bytes, struct format)
-PACKETS = {7: (1, "B"), 17: (1, "B"), 52: (1, "B"), 53: (1, "B"), 21: (1, "B"),
+PACKETS = {7: (1, "B"), 18: (1, "B"), 17: (1, "B"), 52: (1, "B"), 53: (1, "B"), 21: (1, "B"),
            34: (1, "B"), 35: (1, "B"), 43: (2, "H"), 44: (2, "H"), 45: (1, "B"),
            **{i: (2, "H") for i in range(46, 52)},      # light bump signals L FL CL CR FR R
            **{i: (2, "H") for i in range(28, 32)}}      # cliff signals L FL FR R
+# roomba-eyes polls the Clean button on this port between sessions; it lets go while this is held.
+lock = open("/run/lock/roomba-serial.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
 s = serial.Serial("/dev/serial0", 115200, timeout=0)
 
 def out(line):
@@ -80,7 +82,8 @@ s.write(bytes([148, len(ids), *ids]))           # Stream
 out("ready")
 
 fd = sys.stdin.fileno(); inbuf = b""; sbuf = b""
-last = time.time(); moving = False; done = False
+last = time.time(); moving = seeking = False; done = False; charger = 0
+signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))      # so the wheels are stopped below, whoever ends this
 try:
     while not done:
         ready, _, _ = select.select([fd, s.fileno()], [], [], 0.1)
@@ -89,6 +92,7 @@ try:
             frames, sbuf = parse_stream(sbuf)
             now = time.time()
             for f in frames:
+                charger = f.get(34, charger)
                 out(f"s {now:.3f} {json.dumps(f)}")
         if fd in ready:
             chunk = os.read(fd, 4096)
@@ -98,8 +102,8 @@ try:
             for line in lines:
                 parts = line.decode().split()
                 if parts == ["q"]: done = True; break
-                if parts == ["seek"]: moving = False; s.write(bytes([143]))
-                elif parts == ["safe"]: s.write(bytes([131])); time.sleep(0.05); motors_off()
+                if parts == ["seek"]: moving = False; seeking = True; s.write(bytes([143]))
+                elif parts == ["safe"]: seeking = False; s.write(bytes([131])); time.sleep(0.05); motors_off()
                 elif len(parts) == 4 and parts[0] == "m": pwm(*map(float, parts[1:]))
                 elif parts and parts[0] == "raw": s.write(bytes(int(b) & 0xFF for b in parts[1:]))
                 elif len(parts) == 2:
@@ -108,6 +112,7 @@ try:
         if moving and time.time() - last > WATCHDOG:
             drive(0, 0); moving = False
 finally:
+    if seeking and not charger: s.write(bytes([131])); time.sleep(0.05)    # Seek Dock runs by itself: leaving it needs a mode change
     drive(0, 0); motors_off(); time.sleep(0.05)
     s.write(bytes([150, 0]))                     # stop the stream
     s.write(bytes([128]))                        # back to Passive

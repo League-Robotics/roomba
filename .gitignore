@@ -21,6 +21,7 @@ __pycache__/
 # Run logs written by tools/ (default output names)
 odom-run*.json
 wall*.json
+ceiling_run/
 
 # Editors and OS
 .DS_Store

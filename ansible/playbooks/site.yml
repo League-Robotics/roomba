@@ -12,7 +12,7 @@
 
     - name: Base tools for driving the Create over serial
       ansible.builtin.apt:
-        name: [git, python3-venv, python3-serial, minicom, vim]
+        name: [git, python3-venv, python3-serial, python3-opencv, python3-paho-mqtt, minicom, vim]
         state: present
 
     # The interface board wires the Create's Open Interface to GPIO14/15.
@@ -53,6 +53,112 @@
         dest: /usr/local/bin/roomba-drive-server
         mode: "0755"
 
+    # Watches the ceiling camera and the HuskyLens, locates the robot from the
+    # ceiling tags, and serves http://<pi>:8080/ (tools/eyes_server.py).
+    - name: Folder for roomba-eyes
+      ansible.builtin.file:
+        path: /opt/roomba-eyes
+        state: directory
+        mode: "0755"
+
+    - name: Files for roomba-eyes
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/opt/roomba-eyes/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - {src: ../../tools/eyes_server.py, dest: eyes_server.py}
+        - {src: ../../tools/eyes.html, dest: eyes.html}
+        - {src: ../../tools/ceiling.py, dest: ceiling.py}
+        - {src: ../../tools/ceiling_model.json, dest: ceiling_model.json}
+        - {src: ../../tools/ceiling_mount.json, dest: ceiling_mount.json}
+        - {src: ../../../x-drive/pis/slam/shop_model/model.json, dest: shop_model.json}
+        - {src: ../../../x-drive/pis/slam/site_map.json, dest: site_map.json}
+      notify: Restart roomba-eyes
+
+    - name: Service for roomba-eyes
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/roomba-eyes.service
+        content: |
+          [Unit]
+          Description=Roomba ceiling camera, HuskyLens and web page
+          After=network.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 -u /opt/roomba-eyes/eyes_server.py
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      notify: Restart roomba-eyes
+
+    - name: roomba-eyes runs at boot
+      ansible.builtin.systemd_service:
+        name: roomba-eyes
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    # minotaur on the Robot Hub: reports itself, and takes stop, goto and dock (tools/hub_robot.py).
+    - name: Folder for roomba-hub
+      ansible.builtin.file:
+        path: /opt/roomba-hub
+        state: directory
+        mode: "0755"
+
+    - name: Files for roomba-hub
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/opt/roomba-hub/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - {src: ../../tools/hub_robot.py, dest: hub_robot.py}
+        - {src: ../../tools/ceiling_drive.py, dest: ceiling_drive.py}
+        - {src: ../../tools/shop_loop.py, dest: shop_loop.py}
+        - {src: ../../tools/roomba_link.py, dest: roomba_link.py}
+        - {src: ../../tools/dock.py, dest: dock.py}
+        - {src: ../../tools/undock.py, dest: undock.py}
+        - {src: ../../../x-drive/pis/slam/shop_model/model.json, dest: shop_model.json}
+      notify: Restart roomba-hub
+
+    - name: Broker login for roomba-hub (busboom-home-network's dotconfig store)
+      ansible.builtin.copy:
+        dest: /etc/roomba-hub.env
+        content: "{{ lookup('pipe', 'cd ' + playbook_dir + '/../../../../home-projects/busboom-home-network && dotconfig load -d main -S | grep ^MQTT_MINOTAUR_PASSWORD=') }}\n"
+        mode: "0600"
+      no_log: true
+      notify: Restart roomba-hub
+
+    - name: Service for roomba-hub
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/roomba-hub.service
+        content: |
+          [Unit]
+          Description=Roomba on the Robot Hub: position, and stop, goto and dock
+          After=network-online.target roomba-eyes.service
+          Wants=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 -u /opt/roomba-hub/hub_robot.py
+          EnvironmentFile=/etc/roomba-hub.env
+          StateDirectory=roomba-hub
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      notify: Restart roomba-hub
+
+    - name: roomba-hub runs at boot
+      ansible.builtin.systemd_service:
+        name: roomba-hub
+        enabled: true
+        state: started
+        daemon_reload: true
+
     # With power saving on, the access point drops the Pi as inactive every
     # few minutes (reason 4), and one drop took 25 min to recover mid-run.
     - name: Wi-Fi power saving off
@@ -64,7 +170,32 @@
         mode: "0644"
       notify: Reboot
 
+    # The robot's serial port cannot feed a Pi 3 at full speed with a camera:
+    # it lost power in 30 s. At 600 MHz all four cores plus the camera hold
+    # (docs/minotaur.md). Remove once the Pi has its own battery.
+    - name: CPU capped at 600 MHz (power limit of the robot's serial port)
+      ansible.builtin.blockinfile:
+        path: /boot/firmware/config.txt
+        marker: "# {mark} roomba power cap (ansible)"
+        block: |
+          [all]
+          arm_boost=0
+          arm_freq=600
+      notify: Reboot
+
   handlers:
+    - name: Restart roomba-eyes
+      ansible.builtin.systemd_service:
+        name: roomba-eyes
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart roomba-hub
+      ansible.builtin.systemd_service:
+        name: roomba-hub
+        state: restarted
+        daemon_reload: true
+
     - name: Reboot
       ansible.builtin.reboot:
         reboot_timeout: 300
