@@ -42,11 +42,17 @@ def grab(host="kjarr.home", save=None):
     if im is None: raise RuntimeError("no picture from the Pi")
     return im if im.shape == (H, W) else cv2.resize(im, (W, H), interpolation=cv2.INTER_CUBIC)
 
+# The HuskyLens's own screen hangs in the picture's top edge and shows the tags in front of the robot.
+# Read as tags on a wall they come out about 20 cm wrong (2026-12-16, tags 16 and 17).
+SCREEN = np.float32([[825, -10], [1500, -10], [1428, 192], [898, 192]])
+def on_screen(p): return cv2.pointPolygonTest(SCREEN, (float(p[0]), float(p[1])), False) >= 0
+
 def corners(im):
     """{tag id: its 4 corners in W x H pixels}, from a picture of any size with the same view."""
     c, ids, _ = _det.detectMarkers(im); k = W / im.shape[1]
     out = {} if ids is None else {int(i): q[0] for i, q in zip(ids.ravel(), c)}
     for i, q in curled(im).items(): out.setdefault(i, q)
+    for i in [i for i, q in out.items() if on_screen(np.mean(q, 0) * k)]: del out[i]
     # (px + 0.5) * k - 0.5 keeps pixel centres aligned between sizes.
     return {i: (np.asarray(q, float) + 0.5) * k - 0.5 for i, q in out.items()}
 
@@ -114,8 +120,8 @@ def fit_pose(corners, m):
     s = m["side"] / 2; obj = np.array([[-s, -s], [s, -s], [s, s], [-s, s]]); A, B = [], []
     for i, q in corners.items():
         if str(i) not in m["tags"]: continue
-        x, y, d = m["tags"][str(i)]; c, n = math.cos(d), math.sin(d)
-        A.append(to_ceiling(q, m)); B.append(obj @ np.array([[c, -n], [n, c]]).T + [x, y])
+        x, y, d, k = (*m["tags"][str(i)], 1.0)[:4]; c, n = math.cos(d), math.sin(d)      # k: how far up it hangs, over the usual ceiling's
+        A.append(to_ceiling(q, m) * k); B.append(obj @ np.array([[c, -n], [n, c]]).T + [x, y])
     if not A: return None
     a, b = np.vstack(A), np.vstack(B); ac, bc = a.mean(0), b.mean(0); p, q = a - ac, b - bc
     th = math.atan2((p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]).sum(), (p * q).sum())
@@ -126,7 +132,7 @@ WALL_TOP = 1.5      # m above the camera: wall tags hang under 0.7 m from the fl
 def wall_view(q, m):
     """One upright tag (4 corners, full-size pixels): where its centre is from the
     camera, levelled (x, y in the camera's turn, z up, m), and the way it faces (rad, same turn)."""
-    f, cx, cy, k1, k2, ax, ay, _ = m["lens"]; s = m["side"] / 2
+    f, cx, cy, k1, k2, ax, ay, _ = m["lens"]; s = m.get("wall_side", m["side"]) / 2
     obj = np.array([[-s, s, 0], [s, s, 0], [s, -s, 0], [-s, -s, 0]])
     n, R, T, _ = cv2.solvePnPGeneric(obj, np.asarray(q, float).reshape(-1, 1, 2), np.array([[f, 0, cx], [0, f, cy], [0, 0, 1.0]]),
                                      np.array([k1, k2, 0, 0, 0.0]), flags=cv2.SOLVEPNP_IPPE_SQUARE)

@@ -8,6 +8,8 @@
 
 Whoever has claimed the robot on the hub (garage/map/claims/minotaur) is the only one whose goto and dock it takes;
 stop is always obeyed. Each command is answered on garage/robots/minotaur/reply: accepted, then done or failed; or refused.
+Charging comes first: with the battery at HUNGRY % it goes to its dock by itself as soon as it is idle, whoever
+has claimed it, and refuses goto until it is back to FED %.
 Driving is done by ceiling_drive.py, dock.py and undock.py as child programs. Ending one closes the drive
 server's input, which stops the wheels, so neither this program nor the broker is needed for the robot to stop.
 """
@@ -22,6 +24,7 @@ SIGMA = 0.15                                   # m: single tags still differ fro
 INSIDE = (-3.55, 2.15, -2.95, 2.70)            # x, y limits for the robot's centre: not out of either door (a step at the south one)
 STEP, CLEAR, ROOMY = 0.05, 0.13, 0.30          # grid, least clearance, clearance beyond which more is no better (m)
 DOCK_FRONT = 0.71                              # m in front of the docked robot: where dock.py starts from
+HUNGRY, FED = 35, 60                           # %: at HUNGRY it goes to charge by itself, and takes no goto until it is back to FED
 APART = 0.35                                   # m kept between this robot's edge and another's
 
 class Refused(Exception): pass
@@ -75,6 +78,7 @@ class Robot:
         self.c, self.lock, self.job, self.proc, self.why = client, threading.Lock(), None, None, None
         self.boxes = []; self.map = drive.MODEL; self.fresh_map(); self.others, self.handled = {}, {}
         self.claim = {}; self.frames = {"shop": (0.0, 0.0, 0.0)}; self.state = {}; self.pose_t = self.walls_t = 0.0; self.said = {}
+        self.hungry = False; self.feed_after = 0.0; self.note = ""
 
     def fresh_map(self):
         """The hub's map of the benches, kept for the driving programs too. Without the hub: the last one it gave, else the installed one."""
@@ -122,6 +126,7 @@ class Robot:
         if retained or not isinstance(i, str) or not i or i in self.handled or not isinstance(ends, (int, float)) or now > ends: return
         i = i[:80]; self.handled = dict(list(self.handled.items())[-200:]) | {i: 1}; do = d.get("do"); print("command", json.dumps(d)[:300], flush=True)
         if do == "stop":
+            self.feed_after = now + 600          # someone wants it still: not off to the dock by itself just yet
             was = self.job; self.cancel(f"stopped by {str(d.get('sender') or 'someone')[:40]}")
             return self.reply(i, "done", f"stopped {was}" if was else "was not moving")
         try:
@@ -130,6 +135,7 @@ class Robot:
             if left > 0 and d.get("sender") != k.get("who") and d.get("override") is not True:
                 raise Refused(f"claimed by {k.get('who')} for another {left / 60:.0f} min: {k.get('why')}")
             goal = self.goal(d) if do == "goto" else None
+            if goal and self.hungry and d.get("override") is not True: raise Refused(f"charging comes first: no goto until the battery is at {FED}%")
             with self.lock:
                 if self.job: raise Refused(f"busy with {self.job}: send stop first")
                 self.job, self.why = do, None
@@ -207,13 +213,31 @@ class Robot:
         finally:
             with self.lock: self.job = self.proc = self.why = None
 
+    def feed(self, r, b, p):
+        """Go and charge when the battery is low and nothing else is using the robot."""
+        pct, now = b.get("percent"), time.time()
+        if pct is None: return
+        if pct <= HUNGRY: self.hungry = True
+        elif pct >= FED: self.hungry = False
+        if not self.hungry or b.get("on_charger"): self.note = f"charging first, to {FED}%" if self.hungry else ""; return
+        self.note = "battery low: needs to charge"
+        # "driving" without a job: somebody's own program has the wheels. On a bench the ceiling is nearer and the fit poor: stay put.
+        if self.job or now < self.feed_after or r.get("state") != "awake": return
+        if p and now - p["t"] < 5 and p["fit_m"] > 0.03: return
+        with self.lock:
+            if self.job: return
+            self.job, self.why = "dock", None
+        self.feed_after = now + 300                                # if it fails, not again at once
+        print("battery at", pct, "%: going to charge", flush=True); threading.Thread(target=self.work, args=(f"{NAME}-charge-{int(now)}", "dock", None), daemon=True).start()
+
     # ── reporting ──
     def poll(self):
         s = self.eyes(); r = s["robot"]; b = r.get("battery") or {}; now = time.time(); p = s.get("last_pose"); job = self.job
+        self.feed(r, b, p); job = self.job
         fresh = r.get("moving_t") and now - r["moving_t"] < 5
         doing = {"goto": "driving", "dock": "docking"}.get(job) or ("asleep" if r["state"] == "asleep" else "charging" if b.get("on_charger") else
                  "driving" if r["state"] == "driving" and (r.get("moving") or not fresh) else "idle")
-        body = {"doing": doing, "moving": r.get("moving") if fresh else None, "note": "", "battery_percent": b.get("percent")}
+        body = {"doing": doing, "moving": r.get("moving") if fresh else None, "note": self.note, "battery_percent": b.get("percent")}
         t, old = self.said.get("activity", (0, None))
         if body != old and now - t > 1 or now - t > 60: self.said["activity"] = (now, body); self.say("activity", body)
         me = lambda x, y, th, src: {"x": round(x, 3), "y": round(y, 3), "heading_deg": round(math.degrees(th), 1), "sigma_m": SIGMA, "sigma_deg": 3, "from": src}

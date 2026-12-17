@@ -122,18 +122,30 @@ camera, so stop it before using `rpicam-*` by hand.
   in `/state.json`. `ceiling_drive.py --wait` starts on a press, and a press
   while driving stops the robot. Neither has been tried with a real press yet.
 
-### Tag map moved onto the Robot Hub's (2026-12-16)
+### Tag hunt and new tag map (2026-12-16 evening)
 
-Every tag in `tools/ceiling_model.json` was shifted by (-1.3, -14.7) cm, the best
-fit of its seven tags to <http://robots.home/api/tags> (turn 0.2 deg, ignored;
-single tags still differ by 4-20 cm). Check, robot standing still: buzzkill camera 4
-put it about 10 cm east of where it said it was before the shift, and the shift
-leaves about 5 cm. To undo, add the shift back. **`ceiling_fit.py` would write the old
-frame again.** `dock.py` was moved to match and has not been run since; positions
-written above and below this section before 2026-12-16 15:15 are in the old frame.
+A drive past the indoor tags, lights on, compared with <http://robots.home/api/tags>. `tools/ceiling_model.json` now holds
+what it measured (286 pictures), tied to the hub's map by the six tags 8, 9, 10, 12, 13 and 24. The fourth number of each
+tag is its height above the camera over the usual ceiling's. The map before it (in git) was 4 to 27 cm off the hub's.
 
-Ceiling tag 24 is not in this map. It was being reported to the hub as a wall tag
-until `ceiling.py` began ignoring upright tags more than 1.5 m up.
+| Ceiling tag | Measured x, y (m) | From the hub's |
+|---|---|---|
+| 8 | -1.197, -1.971 | 2.9 cm |
+| 9 | -3.027, 0.105 | 2.2 cm |
+| 10 | -1.081, 1.351 | 3.8 cm |
+| 11 | 2.155, 0.042 | **15 cm**, mostly in y |
+| 12 | 0.334, -0.344 | 0.7 cm |
+| 13 | -0.469, -0.644 | 1.4 cm |
+| 14 | 2.056, 1.219 | 3.0 cm |
+| 24 | 0.285, 0.277 | 0.8 cm |
+
+- **Tags 11 and 14 hang about 30 cm lower than the others**, at about 2.3 m. Taken for 2.62 m, they move by up to 30 cm
+  depending on where they are seen from.
+- 11 fits less well than the rest (3.4 cm against about 1): trust its place to about 5 cm.
+- One tag alone against all in view, in the same pictures: median 0.8 cm, 95 % under 4.2 cm (before: 1.9 and 15.6).
+- `ceiling_fit.py` knows nothing of the heights and would write the old frame.
+- **Wall tags read directly by the ceiling camera are only good to 10-16 cm** (5 and 7). 5, 6 and 7 hang high enough to be seen that way; 6 was cut off by the picture's edge.
+- **In the dark it is nearly blind:** with the lights off it saw one or two tags at best, then none, and refused to drive.
 
 ### Talking on the Robot Hub
 
@@ -159,9 +171,12 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
   Roomba, and this depends on both positions being right. It cannot see people: the bumper is all it has.
 - **Anyone with a robot's login can move it**, and the claim is checked against the sender's name only.
 - **Tested:** refusal while claimed, `goto` with a heading, `stop` in mid-drive, and `dock` as far as the front of the dock.
-  Not tested: docking by command from start to finish (see below), leaving the dock by command, stopping for another robot.
+  Leaving the dock and docking again by command worked on the tag hunt (docked in 20 s). Not tested: the listening turn for a moved dock, stopping for another robot.
 - After `goto` the yellow dot it stood on the dot to a few cm by camera 4, though its own fixes there
   varied by 5 cm and were up to 12 cm off, depending on which tags it saw.
+- **Charging comes first** (Eric, 2026-12-16): at 35 % it goes to the dock by itself as soon as it is idle, even if claimed, and refuses
+  `goto` until it is back to 60 % (`override` passes). It stays put for 10 minutes after a `stop`, tries again 5 minutes after a failure,
+  and leaves the wheels alone while another program has them. Not yet seen happening. It knows one dock.
 - **If the dock has moved**, `dock` hears no signal when it faces the old place. It then turns once on the spot,
   listening, faces the middle of where the left and right IR receivers heard the dock, and docks from there. It remembers
   where it docked in `/var/lib/roomba-hub/dock.json`. It listens only from in front of the old place: a dock moved out of
@@ -174,9 +189,17 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
 
 The eyes service switches it to Tag Recognition at start. It sends boxes, never
 pictures, over serial. Its ids are the order tags were taught in, not the
-printed numbers. DFRobot's tag page offers only 36h11 tags and does not mention
-25h9, and the shop's wall and ceiling tags are all 25h9, so it probably cannot
-read them. Not yet tested by pointing it at one.
+printed numbers. DFRobot's tag page offers only 36h11 tags; the shop's wall and ceiling tags are all 25h9.
+
+**Tested 2026-12-16: it sees the shop's tags and cannot read them.** Standing square to tags 5, 6, 7, 16, 17, 19, 21 and 23,
+at 0.35 to 1.3 m with the lights on, it sent no box at all. Twice in the whole drive it sent a box that may have been a
+tag (23, at about 1.5 m), without an id; while docked it now and then sends boxes for nothing. So `/husky.json` is of no use for these tags.
+
+**Its screen is another matter.** The ceiling camera sees the HuskyLens's screen at the top edge of its picture (upside
+down, its lower part cut off), with the tags in front of the robot plainly on it. A trial reader run on the saved pictures got the right
+ids for 16, 17, 19 and 21, at 0.45 to 0.8 m, and no wrong ones; 5, 6 and 23 were on the screen but blurred or cut off. Not built into the service.
+Until this was noticed, tags on the screen were now and then taken for tags on a wall, about 20 cm wrong: `ceiling.py` now ignores that part of the picture (`SCREEN`).
+Change `SCREEN` if the HuskyLens is moved.
 
 ### Tag 3 and camera 7 (2026-12-15)
 
