@@ -38,6 +38,12 @@ main, title, sub = {
                  'Four posts through the corner holes of a 19 x 11 hole Lego plate (8 mm grid, no studs), 11 mm proud to melt into rivets.'),
     'plate_frame': ('frame_middle', 'Plate frame: LEGO panels on the faceplate',
                     'Three printed parts pinned together: 20 mm islands with LEGO pin holes, joined by 4 mm rails, screwed up from under the faceplate. A clear channel takes the serial cable to the grommet. 2L pins in the islands hold 11 x 19 panels: three side by side, one in the middle, or one turned sideways. Third draft, not printed.'),
+    'bin_bay': ('free_space', 'The free space ahead of the bin',
+                'Scan of the Create 2 underside (2026-12-16) with our bin bottom in place. Green is free: it runs straight into the bin bay, so a longer bin can slide in from the rear. Size shown is the green block.'),
+    'bin_long': ('long_shell', 'Long bin bottom, for the Lego plate',
+                 'The tray runs on 50 mm into the empty cleaning-head space. Rib behind the Lego plate, end wall open at the vacuum wires, and two pockets in the end wall that hook over the robot\'s tabs. First draft, not printed.'),
+    'bin_addon': ('addon', 'Add-on tray for the printed bins',
+                  'A small tray for the empty cleaning-head space. It hooks onto the front wall of a bin bottom you already have, and over the robot\'s two tabs at the other end. First draft, not printed. Size shown is the add-on alone.'),
     'bin_fit_test': ('fit_test', 'Create 2 bin fit test',
                      'The top 9.5 mm of the bin bottom: print this first, and screw it to the real top half.'),
 }[variant]

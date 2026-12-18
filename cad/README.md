@@ -59,6 +59,64 @@ $O --backend=manifold -o cad/print/bin_bottom_pi.stl cad/scad/bin_bottom.scad
 `caster=true` adds iRobot's rear caster housing. In our files +x is the
 robot's **right**, +y forward, +z up; iRobot's files below differ.
 
+## Scan of the bin bay
+
+Eric's scan of the robot's underside (2026-12-16), cleaning head out, bin out.
+
+![Plan and side view of the bay](bin_bay_plan.png)
+
+| File | What |
+|---|---|
+| `scans/create2_bin_bay_clean_20261216_mm.stl` | As scanned, 2.4 M triangles, 119 MB: over GitHub's 100 MB file limit |
+| `scans/bin_bay_robot_frame.stl` | In our robot frame, cut down to 200,000 triangles. `tools/align_bay_scan.py` makes it and prints the sizes |
+
+Ahead of our bin's front wall the old cleaning-head space is free: 51.9 to the
+front wall, 204.5 wide at the narrowest, 49.1 from the chassis bottom to the
+roof. It opens straight into the bin bay at the same width. Something hangs 18
+from the roof at the robot's left front (about x -85 to -57, y -1 to the wall),
+and two tabs stick out 4 low on the front wall. Positions front to back are good
+to 1 to 2 mm: they rest on where the bin seats, not on a measurement.
+
+Viewer: `http://127.0.0.1:8776/viewer/bin_bay.html`
+(`viewer-src/build.sh bin_bay`); picture: `tools/plan_bin_bay.py`.
+
+## Add-on tray (first draft, not printed)
+
+![From above, side view, hook and pocket](bin_addon_plan.png)
+
+`print/bin_addon.stl`, `part="addon"` in [scad/bin_bottom.scad](scad/bin_bottom.scad).
+A small tray that fills the cleaning-head space and hooks onto a bin bottom
+already printed, so those needn't be reprinted (Eric, 2026-12-16). For an OTOS
+sensor or extra batteries; no mounts yet.
+
+- Two hooks drop into openings in the bin's front wall and rest on their sills.
+  The middle opening and half the right one stay free for cables.
+- Two M3 holes in the back wall, to bolt it on for good: they guide the drill
+  through the bin's wall. Or glue the walls together.
+- Two pockets in the far wall go over the robot's two tabs, so that end can't drop.
+- The far wall is open where the vacuum wires hang; they stay.
+
+Print flat side down, supports on, from the plate only (for the hooks). If the
+bin no longer latches with it on, lower `end_y`; if the tabs miss the pockets,
+change `tab_z`.
+
+## Long bin (first draft, not printed)
+
+![Plan, side view and the two pockets](bin_long_plan.png)
+
+`print/bin_bottom_long.stl`, `long=true`: the same space as part of one tray,
+226 × 195, with a stiffening rib behind the LEGO plate. For when a new bin is
+wanted anyway; try the pockets with the add-on first.
+
+`tools/check_long_bin.py` checks both against the scan, seated and on the way
+in. `tools/plan_addon.py` and `tools/plan_long_bin.py` draw the pictures.
+Viewers: `http://127.0.0.1:8776/viewer/bin_addon.html`, `.../bin_long.html`.
+
+```bash
+$O --backend=manifold -D 'part="addon"' -o cad/print/bin_addon.stl cad/scad/bin_bottom.scad
+$O --backend=manifold -D long=true -D 'electronics="lego"' -o cad/print/bin_bottom_long.stl cad/scad/bin_bottom.scad
+```
+
 ## Plate frame (third draft, not printed)
 
 [scad/plate_frame.scad](scad/plate_frame.scad): three printed parts (left,

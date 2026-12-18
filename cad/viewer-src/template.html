@@ -127,6 +127,9 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
         <a href="bin_fit_test.html" id="nav-bin_fit_test">Fit test</a>
         <a href="bin_lego.html" id="nav-bin_lego">Lego plate</a>
         <a href="plate_frame.html" id="nav-plate_frame">Plate frame</a>
+        <a href="bin_bay.html" id="nav-bin_bay">Bin bay scan</a>
+        <a href="bin_long.html" id="nav-bin_long">Long bin</a>
+        <a href="bin_addon.html" id="nav-bin_addon">Add-on tray</a>
       </nav>
       <h1 id="title"></h1>
       <p class="sub" id="sub"></p>
@@ -241,7 +244,47 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       { id: 'latch', label: 'iRobot\'s latch', note: 'Sits in the top half; shows how far up that goes', mode: 'off', move: 1, meshes: [['latch', '#8fb6dd']] },
     ]},
   ];
-  const GROUPS = VIEW.variant === 'plate_frame' ? FRAME_GROUPS : BIN_GROUPS;
+  const BAY_GROUPS = [
+    { name: 'Free', items: [
+      { id: 'free', label: 'Free space', note: '203 wide, 47.5 long, 48 high; 0.75 clear at each side, 1 at the roof', mode: 'ghost', move: -2, meshes: [['free_space', '#3fd35a']] },
+      { id: 'keepout', label: 'Keep clear', note: 'Something hangs from the roof here, at the robot\'s left front', move: 1, meshes: [['keepout', '#e8743b']] },
+    ]},
+    { name: 'The bin', items: [
+      { id: 'shell', label: 'Our bin bottom', note: 'The printed one, where it sits now', move: -1, meshes: [['shell', '#e2dccf']] },
+      { id: 'latch', label: 'iRobot\'s latch', note: 'Sits in the top half, which we have no model of', mode: 'off', move: 0, meshes: [['latch', '#8fb6dd']] },
+    ]},
+    { name: 'The robot', items: [
+      { id: 'scan', label: 'Scan', note: 'Your scan, cut down to 200,000 triangles. Look from below', move: 0, meshes: [['scan', '#7f868d']] },
+    ]},
+  ];
+  const LONG_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'long', label: 'Long bin bottom', note: 'Rib, end wall with two tab pockets, opening at the wires', move: -2, meshes: [['long_shell', '#e2dccf']] },
+      { id: 'rivets', label: 'Rivet posts', note: '4, as on the short Lego bin', move: -2, meshes: [['rivets', '#c9b98f']] },
+    ]},
+    { name: 'Goes in it', items: [
+      { id: 'plate', label: 'Lego plate, 19 × 11', note: '152 × 88 mm, where it was', move: -1, meshes: [['lego_plate', '#d63b2f']] },
+      { id: 'screws', label: 'Case screws', note: '6, from below. Size is a guess', mode: 'off', move: -3, meshes: [['screws', '#7f868d']] },
+    ]},
+    { name: 'The robot', items: [
+      { id: 'keepout', label: 'Vacuum wires\' mount', note: 'Boxed from the scan; the wires themselves are not in it', move: 0, meshes: [['keepout', '#e8743b']] },
+      { id: 'scan', label: 'Scan', note: 'Turn it on and look from below to see the tabs in their pockets', mode: 'off', move: 0, meshes: [['scan', '#7f868d']] },
+    ]},
+  ];
+  const ADDON_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'addon', label: 'Add-on tray', note: 'Lifts on and off the bin: explode to see the hooks', move: 1, meshes: [['addon', '#3fd35a']] },
+    ]},
+    { name: 'What you have', items: [
+      { id: 'shell', label: 'Printed bin bottom', note: 'Unchanged; the hooks use two of its front openings', move: 0, meshes: [['shell', '#e2dccf'], ['rivets', '#c9b98f']] },
+      { id: 'plate', label: 'Lego plate, 19 × 11', note: '152 × 88 mm', move: 0, meshes: [['lego_plate', '#d63b2f']] },
+    ]},
+    { name: 'The robot', items: [
+      { id: 'keepout', label: 'Vacuum wires\' mount', note: 'Boxed from the scan; the wires themselves are not in it', mode: 'off', move: 0, meshes: [['keepout', '#e8743b']] },
+      { id: 'scan', label: 'Scan', note: 'Turn it on and look from below to see the tabs in their pockets', mode: 'off', move: 0, meshes: [['scan', '#7f868d']] },
+    ]},
+  ];
+  const GROUPS = { plate_frame: FRAME_GROUPS, bin_bay: BAY_GROUPS, bin_long: LONG_GROUPS, bin_addon: ADDON_GROUPS }[VIEW.variant] || BIN_GROUPS;
   if (VIEW.variant === 'plate_frame') document.getElementById('zero').textContent = '0 on the faceplate\'s top; the panels sit at 20';
   // keep only the parts this version has
   GROUPS.forEach(g => { g.items = g.items.filter(it => it.meshes.every(([m]) => MESHES[m])); });
@@ -426,6 +469,8 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
     iso:   [0.75, -1.45, 1.25], top: [0, -0.001, 1], bottom: [0, 0.001, -1],
     rear:  [0, -1, 0.0001], front: [0, 1, 0.0001], right: [1, 0, 0.0001],
   };
+  if (VIEW.variant === 'bin_bay') VIEWS.iso = [0.6, -0.9, -1.5];   // the bay is open underneath
+  if (VIEW.variant === 'bin_long' || VIEW.variant === 'bin_addon') VIEWS.iso = [-0.7, 1.25, 1.3];   // from the deep end
   function setView(v) {
     const d = new THREE.Vector3(...VIEWS[v]).normalize();
     const dist = 480 * Math.max(1, 1.3 / Math.max(0.3, canvas.clientWidth / Math.max(1, canvas.clientHeight)));

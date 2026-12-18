@@ -8,8 +8,11 @@
 // lies between z = -29 and z = 0.  (iRobot's files: x = -x here, y = z, z = y.)
 
 /* [What to make] */
-// "bin" is the real part; "fit_test" is only the top 9 mm, to check the fit
-part = "bin"; // [bin, fit_test, none]
+// "bin" is the real part; "fit_test" is only the top 9 mm, to check the fit;
+// "addon" is a small tray for the cleaning-head space that hooks onto a short bin
+part = "bin"; // [bin, fit_test, addon, none]
+// Long bin: reaches on into the empty cleaning-head space and hooks onto the robot
+long = false;
 // Standoffs on the floor
 electronics = "pi"; // [pi, pi_arduino, original, lego, none]
 // Rear caster housing
@@ -33,6 +36,14 @@ lego_t = 3.2;
 rivet_d = 4.5;
 // How far each post stands above the plate, to melt over
 rivet_out = 11;
+
+/* [Long bin] */
+// Outside of the end wall. The robot's lip is at 30.3 (scan)
+end_y = 29.6;
+// Gap above and below the robot's two tabs, in the end wall's pockets
+tab_gap = [0.6, 1.2];
+// Height of the stiffening rib behind the Lego plate, above the floor
+rib_h = 12.5;
 
 /* [Hidden] */
 $fn = 64;
@@ -233,6 +244,100 @@ module caster_solid() at_caster([[0, z_bottom], [26.04, z_bottom], [25.75, -12.1
 module caster_hollow() at_caster([[0, z_bottom - 1], [23.5, z_bottom - 1], [23.25, -14.6],
     [5.11, -6.6], [3.44, -6.6], [3.25, 4.4], [3.37, 10.9], [3.37, 12], [0, 12]]);
 
+// ---- long bin: on into the cleaning-head space ----
+
+// The robot, read from the scan (tools/align_bay_scan.py; y and z good to 1 to 2 mm)
+tabs   = [[-97, -82], [72, 90.2]];     // x of the two tabs low on the cavity's front wall
+tab_y  = 27.65;                        // how far back they reach
+tab_z  = [-22.9, -18.5];
+wall_ribs = [-94.2, 88.2];             // two upright ribs beside them reach back to 29.4
+wires  = [-86, -56];                   // what hangs from the roof here has the vacuum's wires on it
+
+// Our picks
+ext_w  = 101.2;                        // half width outside; the cavity narrows to 101.7 on the left
+ext_t  = 2.5;                          // walls
+rib_y  = [-23, -20.46];                // where iRobot's front wall was
+wire_sill = -21.5;                     // the end wall is open above this, at the wires
+hook_top  = -13;                       // the left pocket's top, under the wires
+wire_x = [-78, -52];
+
+module ext_outside() translate([0, 0, z_bottom]) linear_extrude(-z_bottom) hull() both() {
+    translate([ext_w - 4, end_y - 4]) circle(4);
+    translate([ext_w - 1, -27]) square(1);
+}
+module ext_inside() difference() {
+    translate([0, 0, z_floor]) linear_extrude(40) hull() both() {
+        translate([ext_w - ext_t - 2, end_y - ext_t - 2]) circle(2);
+        translate([ext_w - ext_t - 1, -26]) square(1);
+    }
+    // left standing: the rib, and the backs of the two pockets
+    translate([-ext_w, rib_y[0], z_floor - 1]) cube([2 * ext_w, rib_y[1] - rib_y[0], rib_h + 1]);
+    for (t = tabs) translate([t[0] - 3.5, tab_y - 3.2, z_floor - 1]) cube([t[1] - t[0] + 7, 10, hook_top - z_floor + 1]);
+}
+module tab_pockets() {
+    z0 = tab_z[0] - tab_gap[1];
+    z1 = tab_z[1] + tab_gap[0];
+    for (t = tabs) hull() {
+        translate([t[0] - 1.5, tab_y - 0.8, z0]) cube([t[1] - t[0] + 3, 10, z1 - z0]);
+        translate([t[0] - 2, end_y - 0.6, z0 - 0.6]) cube([t[1] - t[0] + 4, 10, z1 - z0 + 1.2]);   // lead-in
+    }
+    for (x = wall_ribs) translate([x - 3.2, end_y - 1.1, tab_z[0]]) cube([6.4, 10, 40]);
+}
+module wire_opening() {
+    translate([wire_x[0], end_y - 8, wire_sill]) cube([wire_x[1] - wire_x[0], 20, 40]);
+    translate([wires[0] - 4, end_y - 8, hook_top]) cube([wire_x[1] - wires[0] + 4, 20, 40]);
+}
+
+module long_shell() difference() {
+    union() {
+        difference() { union() { outside(); ext_outside(); } inside(); ext_inside(); }
+        posts();
+        rear_sockets_wall();
+    }
+    openings();
+    screw_holes();
+    tab_pockets();
+    wire_opening();
+}
+
+// ---- add-on tray: the same space, for the bins already printed ----
+// Two hooks drop into openings in the short bin's front wall and rest on their sills;
+// the pockets hold the other end up on the robot's tabs. Print with supports (hooks only).
+
+// [x from, x to, sill]: in front_gaps[1] and [2]; the rest is left open for cables
+hooks = [[-87.0, -77.6, -19], [50.9, 70.9, -20.5]];
+hook_gap = 0.25;                       // to the short bin's wall and sill
+bolts = [-30, 35];                     // x of two M3 holes, also the guide to drill the bin's wall
+bolt_z = -12;
+back_t = 2.2;                          // back wall
+function wall_out(z) = -20.46 - z * t1;     // the short bin's front wall, outside and inside
+function wall_in(z)  = -22.29 + z * t1;
+
+module yz(x0, x1, pts) translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(x1 - x0) polygon(pts);
+
+module addon() {
+    g = hook_gap;
+    back = [[wall_out(0) + g, 0], [wall_out(z_bottom) + g, z_bottom]];
+    difference() {
+        intersection() { ext_outside(); yz(-150, 150, [back[0], back[1], [60, z_bottom], [60, 0]]); }
+        difference() {
+            ext_inside();
+            yz(-150, 150, [[-60, 1], [-60, z_bottom], back[1] + [back_t, 0], back[0] + [back_t, 0], back[0] + [back_t, 20], [-60, 20]]);
+        }
+        translate([0, -25, 0]) for (f = front_gaps) gap(f[0], f[1], f[2]);
+        for (x = bolts) translate([x, -30, bolt_z]) rotate([-90, 0, 0]) cylinder(h = 20, d = 3.4);
+        tab_pockets();
+        wire_opening();
+    }
+    for (h = hooks) let (z = h[2] + g, y = wall_in(h[2]) - g) {
+        // across the sills, then down behind the bin's wall
+        yz(h[0], h[1], [[wall_out(0) + back_t, z], [wall_out(0) + back_t, z + 3.5], [y - 1, z + 3.5], [y - 2.2, z + 2.3],
+                        [y - 2.2, -24], [y - 0.6, -24], [y, -23], [y, z]]);
+        // closes the opening's lower edge in our own back wall, so the hook is rooted in it
+        yz(h[0] - 2, h[1] + 2, [[wall_out(h[2]) + g, h[2] - 1], [wall_out(h[2]) + g, z + 3.5], [wall_out(0) + g + back_t + 1.5, z + 3.5], [wall_out(0) + g + back_t + 1.5, h[2] - 1]]);
+    }
+}
+
 // ---- assembly ----
 
 // The bin without its floor fittings
@@ -248,7 +353,7 @@ module shell() difference() {
 
 module bin() {
     difference() {
-        union() { shell(); if (caster) caster_solid(); }
+        union() { if (long) long_shell(); else shell(); if (caster) caster_solid(); }
         if (caster) caster_hollow();
     }
     for (p = standoffs) standoff(p);
@@ -284,4 +389,4 @@ module fit_test() {
     }
 }
 
-if (part == "fit_test") fit_test(); else if (part == "bin") bin();   // "none": for include
+if (part == "fit_test") fit_test(); else if (part == "addon") addon(); else if (part == "bin") bin();   // "none": for include

@@ -31,6 +31,9 @@ module pi_header() bx(7.1, 50, pi_t, 50.8, 5, 8.5);
 module pi_chips() { bx(19, 23.5, pi_t, 14, 14, 1.2); bx(50.3, -2.5, pi_t, 6.5, 15, 6); bx(45, 1, pi_t, 3, 22, 5.5); }
 
 if      (piece == "shell")     shell();
+else if (piece == "long_shell") long_shell();
+else if (piece == "addon")     addon();
+else if (piece == "addon_clash") intersection() { addon(); shell(); }   // must come out empty
 else if (piece == "standoffs") for (p = pi_holes) standoff(p);
 else if (piece == "arduino")   for (p = arduino_holes) standoff(p);
 else if (piece == "caster")    difference() { caster_solid(); caster_hollow(); }
