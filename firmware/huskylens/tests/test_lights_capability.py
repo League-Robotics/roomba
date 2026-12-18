@@ -1,0 +1,175 @@
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import board_contract
+import service_bindings as generator
+
+
+class LightsCapabilityTests(unittest.TestCase):
+    @staticmethod
+    def compiler() -> str:
+        compiler = shutil.which("gcc") or shutil.which("cc")
+        if not compiler:
+            raise unittest.SkipTest("host C compiler not installed")
+        return compiler
+
+    def run_normative_backend(self, backend: str) -> str:
+        compiler = self.compiler()
+        with tempfile.TemporaryDirectory(
+            prefix=f"hackylens-lights-{backend}-"
+        ) as temp:
+            temporary = Path(temp)
+            executable = temporary / (
+                "lights_capability.exe" if os.name == "nt" else "lights_capability"
+            )
+            common = [
+                "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+                f"-I{ROOT / 'firmware' / 'include'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'capabilities'}",
+                f"-I{ROOT / 'tests'}",
+            ]
+            sources = [
+                ROOT / "tests" / "lights_capability_harness.c",
+                ROOT / "tests" / f"lights_normative_{backend}_backend.c",
+                ROOT / "firmware" / "src" / "capabilities" / "lights.c",
+            ]
+            if backend == "k210":
+                sources.append(
+                    ROOT / "platforms" / "k210" / "capabilities" /
+                    "lights_adapter.c"
+                )
+            subprocess.run([
+                compiler, *common, *(str(source) for source in sources),
+                "-o", str(executable),
+            ], check=True, cwd=ROOT)
+            result = subprocess.run(
+                [str(executable)], check=True, cwd=ROOT,
+                text=True, capture_output=True, timeout=30,
+            )
+        return result.stdout
+
+    def test_fake_passes_lights_normative_contract_and_bounded_object(self) -> None:
+        result = self.run_normative_backend("fake")
+        compiler = self.compiler()
+        with tempfile.TemporaryDirectory(prefix="hackylens-lights-object-") as temp:
+            lights_object = Path(temp) / "lights.o"
+            subprocess.run([
+                compiler, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+                f"-I{ROOT / 'firmware' / 'include'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'capabilities'}",
+                "-c",
+                str(ROOT / "firmware" / "src" / "capabilities" / "lights.c"),
+                "-o", str(lights_object),
+            ], check=True, cwd=ROOT)
+            nm = shutil.which("nm")
+            if nm:
+                symbols = subprocess.run(
+                    [nm, "-u", str(lights_object)], check=True,
+                    text=True, capture_output=True,
+                ).stdout.lower()
+                for forbidden in ("malloc", "calloc", "realloc", "free", "task", "queue"):
+                    self.assertNotIn(forbidden, symbols)
+
+        self.assertIn(
+            "LIGHTS_NORMATIVE_OK backend=fake conflict copy retry retire quarantine level_max=1000",
+            result,
+        )
+
+    def test_k210_passes_same_lights_normative_contract(self) -> None:
+        result = self.run_normative_backend("k210")
+        self.assertIn(
+            "LIGHTS_NORMATIVE_OK backend=k210 conflict copy retry retire quarantine level_max=1000",
+            result,
+        )
+
+    def test_k210_adapter_converts_only_after_cancel_and_deadline_checks(self) -> None:
+        compiler = self.compiler()
+        with tempfile.TemporaryDirectory(prefix="hackylens-k210-lights-") as temp:
+            executable = Path(temp) / (
+                "k210_lights.exe" if os.name == "nt" else "k210_lights"
+            )
+            subprocess.run([
+                compiler,
+                "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+                f"-I{ROOT / 'firmware' / 'include'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'capabilities'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'drivers'}",
+                f"-I{ROOT / 'platforms' / 'k210' / 'hal'}",
+                str(ROOT / "tests" / "k210_lights_adapter_harness.c"),
+                str(ROOT / "firmware" / "src" / "capabilities" / "lights.c"),
+                str(ROOT / "platforms" / "k210" / "capabilities" / "lights_adapter.c"),
+                "-o", str(executable),
+            ], check=True, cwd=ROOT)
+            result = subprocess.run(
+                [str(executable)], check=True, cwd=ROOT,
+                text=True, capture_output=True, timeout=30,
+            )
+
+        self.assertIn(
+            "K210_LIGHTS_OK writes=4 illum_percent=51 rgb=100/50/0",
+            result.stdout,
+        )
+
+    def test_settings_reacquire_replays_latest_values(self) -> None:
+        compiler = self.compiler()
+        with tempfile.TemporaryDirectory(prefix="hackylens-settings-lights-") as temp:
+            executable = Path(temp) / (
+                "settings_lights.exe" if os.name == "nt" else "settings_lights"
+            )
+            subprocess.run([
+                compiler,
+                "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
+                f"-I{ROOT / 'firmware' / 'include'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'services'}",
+                f"-I{ROOT / 'firmware' / 'src' / 'capabilities'}",
+                str(ROOT / "tests" / "settings_lights_harness.c"),
+                str(ROOT / "firmware" / "src" / "services" / "settings_lights_apply.c"),
+                "-o", str(executable),
+            ], check=True, cwd=ROOT)
+            result = subprocess.run(
+                [str(executable)], check=True, cwd=ROOT,
+                text=True, capture_output=True, timeout=30,
+            )
+
+        self.assertIn(
+            "SETTINGS_LIGHTS_OK reacquired=2 latest=700/110/220/330",
+            result.stdout,
+        )
+
+    def test_composition_and_all_consumers_share_the_provider(self) -> None:
+        runtime_board = board_contract.load_board("huskylens-sen0305")
+        cube = board_contract.load_board("k210-conformance", root=ROOT / "tests" / "fixtures")
+        runtime = generator.select(runtime_board, set(), set(), set())
+        conformance = generator.select(cube, set(), set(), set())
+
+        self.assertEqual(
+            [item.name for item in runtime.bindings],
+            ["time", "input",
+             "display", "external-link",
+             "lights", "power"],
+        )
+        self.assertEqual(
+            [item.name for item in conformance.bindings],
+            ["time", "power"],
+        )
+        disabled = generator.select(runtime_board, set(), set(), {"lights"})
+        self.assertIn("micropython", disabled.disabled_apps)
+        for app in ("camera", "face-detect", "apriltag", "object-detect", "qr-camera", "settings", "power"):
+            self.assertNotIn(app, disabled.disabled_apps)
+
+
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,8 @@
+id = "terminal"
+name = "TERMINAL"
+entry = "terminal_v2_entry"
+sources = ["terminal_app.c", "terminal_buffer.c", "terminal_controller.c", "terminal_view.c"]
+requires = ["display", "input"]
+menu_order = 110
+autostart_id = 1
+tick_ms = 20

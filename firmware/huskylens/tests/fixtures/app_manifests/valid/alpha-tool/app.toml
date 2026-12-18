@@ -1,0 +1,11 @@
+id = "alpha-tool"
+name = "Alpha Tool"
+entry = "alpha_tool_app"
+sources = ["src/alpha_tool.c"]
+private_includes = ["include"]
+requires = ["input", "settings"]
+optional = ["display"]
+menu_order = 10
+autostart_id = 42
+tick_ms = 10
+debug = "alpha-status"

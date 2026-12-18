@@ -1,0 +1,9 @@
+id = "zeta-legacy"
+name = "Zeta Legacy"
+entry = "zeta_legacy_enter"
+sources = ["src/zeta_view.c", "src/zeta_legacy.c"]
+private_includes = ["include"]
+requires = []
+menu_order = 20
+tick_ms = 5
+debug = "zeta-status"

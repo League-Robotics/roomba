@@ -1,0 +1,568 @@
+#include <setjmp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <hackylens/capability/external_link.h>
+#include <hackylens/capability/lights.h>
+
+#include "../firmware/src/runtime/app_runtime_integration.h"
+#include "../firmware/src/runtime/hk_main.h"
+
+#define CHECK(condition)                                                     \
+    do                                                                       \
+    {                                                                        \
+        if(!(condition))                                                     \
+        {                                                                    \
+            printf("FAIL line=%d: %s\n", __LINE__, #condition);             \
+            return 1;                                                        \
+        }                                                                    \
+    } while(0)
+
+typedef struct
+{
+    uint64_t now_us;
+    hk_app_wakeup_token_t wakeup;
+    hk_app_event_kind_t events[16];
+    uint64_t sequences[16];
+    uint8_t event_count;
+    uint8_t input_sent;
+    uint8_t wakeup_sent;
+    uint8_t batch_active;
+    uint8_t surface_active;
+    uint8_t fail_next_clear;
+    uint32_t input_acquire_count;
+    uint32_t input_state_count;
+    uint32_t input_event_count;
+    uint32_t render_count;
+    uint32_t tick_count;
+    uint32_t stop_count;
+    uint32_t display_begin_count;
+    uint32_t display_dirty_count;
+    uint32_t display_clear_count;
+    uint32_t display_present_count;
+    uint32_t display_abort_count;
+    uint32_t sleep_count;
+    uint32_t sleep_after_tick_ms;
+    uint32_t activity_count;
+    uint32_t shell_input_count;
+    uint32_t menu_failure_count;
+    uint32_t secondary_enter_count;
+    uint32_t secondary_exit_count;
+    hk_app_stop_reason_t stop_reason;
+} fixture_t;
+
+static fixture_t s_fixture;
+static jmp_buf s_main_exit;
+static _Alignas(HK_APP_STATE_ALIGNMENT) uint8_t s_state[64];
+
+static hk_result_t app_start(const hk_app_context_t *ctx)
+{
+    hk_display_t *display;
+    const hk_input_t *input;
+    const hk_time_t *time;
+
+    if(hk_app_context_display(ctx, HK_DISPLAY_PLANE_BASE, &display) != HK_OK ||
+       hk_app_context_input(ctx, &input) != HK_OK ||
+       hk_app_context_time(ctx, &time) != HK_OK)
+        return HK_ERR_INTERNAL;
+    return HK_OK;
+}
+
+static hk_result_t app_event(
+    const hk_app_context_t *ctx,
+    const hk_app_event_t *event)
+{
+    if(s_fixture.event_count >= 16U || event->sequence == 0U)
+        return HK_ERR_LIMIT;
+    s_fixture.events[s_fixture.event_count] = event->kind;
+    s_fixture.sequences[s_fixture.event_count++] = event->sequence;
+    if(event->kind == HK_APP_EVENT_INPUT)
+        return hk_app_context_wakeup_token(ctx, 91U, &s_fixture.wakeup);
+    if(event->kind == HK_APP_EVENT_TIMER)
+    {
+        s_fixture.tick_count++;
+        s_fixture.now_us += 38000U;
+    }
+    if(event->kind == HK_APP_EVENT_RUNTIME_CLOSE)
+        s_fixture.stop_reason = event->data.close.reason;
+    return HK_OK;
+}
+
+static hk_result_t app_render(
+    const hk_app_context_t *ctx,
+    hk_app_surface_t surface)
+{
+    s_fixture.render_count++;
+    if(hk_app_surface_clear(surface, 0U) != HK_OK)
+        return HK_ERR_INTERNAL;
+    if(s_fixture.render_count == 1U &&
+       hk_app_context_request_render(ctx, NULL) != HK_OK)
+        return HK_ERR_INTERNAL;
+    return HK_OK;
+}
+
+static hk_result_t app_stop(const hk_app_context_t *ctx)
+{
+    hk_deadline_t deadline;
+
+    s_fixture.stop_count++;
+    return hk_app_context_teardown_deadline(ctx, &deadline);
+}
+
+static const hk_app_v2_entry_t s_v2_entry = {
+    .state_storage = s_state,
+    .state_capacity_bytes = sizeof(s_state),
+    .start = app_start,
+    .event = app_event,
+    .render = app_render,
+    .stop = app_stop,
+};
+
+static const hk_app_t s_v2_app = {
+    .struct_size = sizeof(hk_app_t),
+    .struct_version = HK_APP_DESCRIPTOR_VERSION,
+    .id = "production-host-v2",
+    .title = "Production host v2",
+    .entry = &s_v2_entry,
+    .limits = {
+        sizeof(s_state), 256U, sizeof(s_state), HK_APP_STATE_ALIGNMENT,
+        20000U, 100000U, 50U,
+    },
+};
+
+static hk_result_t secondary_start(const hk_app_context_t *input)
+{
+    (void)input;
+    s_fixture.secondary_enter_count++;
+    return HK_OK;
+}
+
+static hk_result_t secondary_stop(const hk_app_context_t *ctx)
+{
+    (void)ctx;
+    s_fixture.secondary_exit_count++;
+    return HK_OK;
+}
+
+static _Alignas(HK_APP_STATE_ALIGNMENT) uint8_t s_secondary_state[1024];
+static const hk_app_v2_entry_t s_secondary_entry = {
+    .state_storage = s_secondary_state, .state_capacity_bytes = sizeof(s_secondary_state),
+    .start = secondary_start, .event = app_event, .stop = secondary_stop,
+};
+
+static const hk_app_t s_secondary_app = {
+    .struct_size = sizeof(hk_app_t),
+    .struct_version = HK_APP_DESCRIPTOR_VERSION,
+    .id = "production-host-secondary",
+    .title = "Production host secondary",
+    .entry = &s_secondary_entry,
+    .limits = {1024U, 256U, 64U, HK_APP_STATE_ALIGNMENT, 100U, 100U, 100U},
+};
+
+struct hk_time { uint8_t binding; };
+static const hk_time_t s_time = {1U};
+const hk_time_t *hk_time_service(void) { return &s_time; }
+hk_result_t hk_time_now_us(const hk_time_t *handle, uint64_t *value)
+{
+    if(handle != &s_time || !value) return HK_ERR_INVALID_ARGUMENT;
+    *value = s_fixture.now_us;
+    return HK_OK;
+}
+hk_result_t hk_time_deadline_after_us(const hk_time_t *handle,
+    uint64_t duration_us, hk_deadline_t *deadline)
+{
+    if(handle != &s_time || !deadline || duration_us == 0U ||
+       s_fixture.now_us > UINT64_MAX - duration_us) return HK_ERR_INVALID_ARGUMENT;
+    deadline->at_us = s_fixture.now_us + duration_us;
+    return HK_OK;
+}
+
+struct hk_input { uint8_t binding; };
+static const hk_input_t s_input = {1U};
+const hk_input_t *hk_input_service(void) { return &s_input; }
+hk_result_t hk_input_cursor_open(const hk_input_t *input, hk_input_cursor_t *cursor)
+{
+    if(input != &s_input || !cursor) return HK_ERR_INVALID_ARGUMENT;
+    s_fixture.input_acquire_count++;
+    cursor->active = 1U;
+    return HK_OK;
+}
+void hk_input_cursor_close(hk_input_cursor_t *cursor) { cursor->active = 0U; }
+
+hk_result_t hk_input_get_state(
+    const hk_input_t *handle,
+    uint32_t *state)
+{
+    if(handle != &s_input || !state)
+        return HK_ERR_INVALID_ARGUMENT;
+    s_fixture.input_state_count++;
+    *state = s_fixture.input_sent ? HK_INPUT_BUTTON_OK : 0U;
+    return HK_OK;
+}
+
+hk_result_t hk_input_next_event(
+    const hk_input_t *handle, hk_input_cursor_t *cursor,
+    hk_input_event_t *event)
+{
+    if(handle != &s_input || !cursor || !cursor->active || !event)
+        return HK_ERR_INVALID_ARGUMENT;
+    if(s_fixture.input_sent)
+        return HK_PENDING;
+    s_fixture.input_sent = 1U;
+    s_fixture.input_event_count++;
+    *event = (hk_input_event_t){
+        1U, s_fixture.now_us, HK_INPUT_BUTTON_OK,
+        HK_INPUT_BUTTON_OK, HK_INPUT_BUTTON_OK, 0U, 0U,
+    };
+    return HK_OK;
+}
+
+struct hk_display_service { uint8_t unused; };
+static const hk_display_service_t s_display_binding = {0};
+static const hk_display_t *s_display_claim;
+static const hk_display_t *s_bound_display;
+const hk_display_service_t *hk_display_service(void) { return &s_display_binding; }
+hk_result_t hk_display_open(const hk_display_service_t *service,
+    uint32_t plane, hk_display_t *handle)
+{
+    if(!service || !handle || plane != HK_DISPLAY_PLANE_BASE)
+        return HK_ERR_INVALID_ARGUMENT;
+    if(s_display_claim) return HK_ERR_BUSY;
+    s_display_claim = handle;
+    *handle = (hk_display_t){service, plane};
+    return HK_OK;
+}
+hk_result_t hk_display_close(hk_display_t *handle, hk_deadline_t deadline)
+{
+    (void)deadline;
+    if(!handle) return HK_ERR_INVALID_ARGUMENT;
+    if(s_display_claim == handle) s_display_claim = NULL;
+    *handle = (hk_display_t){0};
+    return HK_OK;
+}
+hk_result_t hk_display_retire(hk_display_t *handle, hk_deadline_t deadline)
+{
+    return hk_display_close(handle, deadline);
+}
+
+void hk_ui_display_unbind(void) { s_bound_display = NULL; }
+
+hk_result_t hk_ui_display_bind(const hk_display_t *display)
+{
+    if(!display || display != s_display_claim)
+        return HK_ERR_INVALID_ARGUMENT;
+    s_bound_display = display;
+    return HK_OK;
+}
+
+hk_result_t hk_display_get_info(
+    const hk_display_t *handle,
+    hk_display_info_t *info)
+{
+    if(!handle || handle != s_display_claim || handle != s_bound_display || !info)
+        return HK_ERR_INVALID_ARGUMENT;
+    *info = (hk_display_info_t){
+        sizeof(*info), HK_DISPLAY_INFO_VERSION, 320U, 240U,
+        HK_DISPLAY_FORMAT_RGB565_BE, HK_DISPLAY_PLANE_BASE,
+        4U, 4U, 16U, 64U, 8U, 0U, 1024U, 20000U, 0U,
+    };
+    return HK_OK;
+}
+
+hk_result_t hk_display_begin_batch(
+    const hk_display_t *handle)
+{
+    if(!handle || handle != s_display_claim || handle != s_bound_display ||
+       s_fixture.batch_active || s_fixture.surface_active)
+        return HK_ERR_INVALID_STATE;
+    s_fixture.batch_active = 1U;
+    s_fixture.display_begin_count++;
+    return HK_OK;
+}
+
+hk_result_t hk_display_mark_dirty(
+    const hk_display_t *handle,
+    const hk_display_rect_t *rect)
+{
+    if(!handle || !rect ||
+       !s_fixture.batch_active)
+        return HK_ERR_INVALID_STATE;
+    s_fixture.display_dirty_count++;
+    return HK_OK;
+}
+
+hk_result_t hk_display_clear(
+    const hk_display_t *handle,
+    uint16_t rgb565)
+{
+    (void)rgb565;
+    if(!handle || !s_fixture.batch_active)
+        return HK_ERR_INVALID_STATE;
+    if(s_fixture.fail_next_clear)
+    {
+        s_fixture.fail_next_clear = 0U;
+        return HK_ERR_LIMIT;
+    }
+    s_fixture.display_clear_count++;
+    return HK_OK;
+}
+
+hk_result_t hk_display_fill_rect(
+    const hk_display_t *handle,
+    const hk_display_rect_t *rect,
+    uint16_t rgb565)
+{
+    (void)handle;
+    (void)rect;
+    (void)rgb565;
+    return HK_OK;
+}
+
+hk_result_t hk_display_stroke_rect(
+    const hk_display_t *handle,
+    const hk_display_rect_t *rect,
+    uint16_t rgb565)
+{
+    return hk_display_fill_rect(handle, rect, rgb565);
+}
+
+hk_result_t hk_display_text(
+    const hk_display_t *handle,
+    const hk_display_rect_t *bounds,
+    const char *utf8,
+    uint32_t size_bytes,
+    uint16_t rgb565)
+{
+    (void)handle;
+    (void)bounds;
+    (void)utf8;
+    (void)size_bytes;
+    (void)rgb565;
+    return HK_OK;
+}
+
+hk_result_t hk_display_blit(
+    const hk_display_t *handle,
+    const hk_display_rect_t *destination,
+    const hk_buffer_view_t *pixels,
+    uint32_t pixel_format)
+{
+    (void)handle;
+    (void)destination;
+    (void)pixels;
+    (void)pixel_format;
+    return HK_OK;
+}
+
+hk_result_t hk_display_present(
+    const hk_display_t *handle,
+    hk_deadline_t deadline,
+    const hk_cancel_t *cancel)
+{
+    (void)cancel;
+    if(!handle || (!s_fixture.batch_active && !s_fixture.surface_active) ||
+       deadline.at_us == UINT64_MAX)
+        return HK_ERR_INVALID_STATE;
+    s_fixture.batch_active = 0U;
+    s_fixture.surface_active = 0U;
+    s_fixture.display_present_count++;
+    return HK_OK;
+}
+
+hk_result_t hk_display_abort(
+    const hk_display_t *handle)
+{
+    if(!handle)
+        return HK_ERR_INVALID_ARGUMENT;
+    if(s_fixture.batch_active || s_fixture.surface_active)
+    {
+        s_fixture.batch_active = 0U;
+        s_fixture.surface_active = 0U;
+        s_fixture.display_abort_count++;
+    }
+    return HK_OK;
+}
+
+hk_result_t hk_display_surface_acquire(
+    const hk_display_t *handle,
+    hk_display_surface_t *surface)
+{
+    static uint8_t pixels[8];
+
+    if(!handle || !surface)
+        return HK_ERR_INVALID_ARGUMENT;
+    if(s_fixture.batch_active)
+    {
+        s_fixture.batch_active = 0U;
+        s_fixture.display_abort_count++;
+    }
+    s_fixture.surface_active = 1U;
+    *surface = (hk_display_surface_t){
+        sizeof(*surface), HK_DISPLAY_SURFACE_VERSION,
+        {
+            pixels, sizeof(pixels), 2U,
+            HK_BUFFER_ACCESS_READABLE | HK_BUFFER_ACCESS_WRITABLE,
+        },
+        1U, 1U, HK_DISPLAY_FORMAT_RGB565_BE, 0U,
+    };
+    return HK_OK;
+}
+
+
+
+
+struct hk_external_link_service { uint8_t unused; };
+static const hk_external_link_service_t s_external_binding = {0};
+const hk_external_link_service_t *hk_external_link_service(void) { return &s_external_binding; }
+hk_result_t hk_external_link_open(
+    const hk_external_link_service_t *service,
+    uint64_t mode_features,
+    hk_external_link_t *handle)
+{
+    (void)service;
+    (void)mode_features;
+    (void)handle;
+    return HK_ERR_NOT_DECLARED;
+}
+
+hk_result_t hk_external_link_retire(hk_external_link_t *handle, hk_deadline_t deadline)
+{ (void)deadline; *handle = (hk_external_link_t){0}; return HK_OK; }
+screen_t hk_screen_get(void)
+{
+    return SCREEN_APP;
+}
+
+void activity_note(void)
+{
+    s_fixture.activity_count++;
+}
+
+void shell_show_menu_reason(hk_app_stop_reason_t reason)
+{
+    (void)reason;
+    s_fixture.menu_failure_count++;
+}
+
+void shell_handle_buttons(const hk_input_snapshot_t *input)
+{
+    (void)input;
+    s_fixture.shell_input_count++;
+}
+
+void menu_tick(const hk_input_snapshot_t *input)
+{
+    (void)input;
+}
+
+const hk_app_t *hk_app_for_screen(screen_t screen)
+{
+    return screen == SCREEN_APP ? &s_v2_app : NULL;
+}
+
+uint64_t hal_time_us(void)
+{
+    return s_fixture.now_us;
+}
+
+void hal_sleep_ms(uint32_t milliseconds)
+{
+    s_fixture.sleep_count++;
+    s_fixture.now_us += (uint64_t)milliseconds * UINT64_C(1000);
+    if(s_fixture.tick_count)
+    {
+        s_fixture.sleep_after_tick_ms = milliseconds;
+        longjmp(s_main_exit, 1);
+    }
+    if(s_fixture.sleep_count > 4U)
+        longjmp(s_main_exit, 2);
+}
+
+static void system_tick(const hk_input_snapshot_t *input)
+{
+    (void)input;
+    if(!s_fixture.wakeup_sent && s_fixture.wakeup.slot != 0U)
+    {
+        if(app_runtime_integration_wakeup(s_fixture.wakeup) != HK_OK)
+            longjmp(s_main_exit, 2);
+        s_fixture.wakeup_sent = 1U;
+    }
+}
+
+static void startup(void)
+{
+    if(app_runtime_integration_initialize() != HK_OK ||
+       app_runtime_integration_open(&s_v2_app, NULL) != HK_OK ||
+       app_runtime_integration_media(HK_APP_MEDIA_MOUNTED, 1U) != HK_OK)
+        longjmp(s_main_exit, 2);
+}
+
+int main(void)
+{
+    hk_main_hooks_t hooks = {
+        .startup = startup,
+        .system_tick = system_tick,
+    };
+    hk_input_snapshot_t snapshot = {0};
+    int jump_result;
+
+    memset(&s_fixture, 0, sizeof(s_fixture));
+    s_fixture.now_us = 1000U;
+    hk_main_set_hooks(&hooks);
+    jump_result = setjmp(s_main_exit);
+    if(jump_result == 0)
+        (void)hk_main();
+    CHECK(jump_result == 1);
+    CHECK(app_runtime_integration_active() == &s_v2_app);
+    CHECK(s_fixture.input_acquire_count == 1U);
+    CHECK(s_fixture.input_state_count >= 2U);
+    CHECK(s_fixture.input_event_count == 1U);
+    CHECK(s_fixture.activity_count == 1U);
+    CHECK(s_fixture.shell_input_count == 0U);
+    CHECK(s_fixture.menu_failure_count == 0U);
+    CHECK(s_fixture.wakeup_sent == 1U);
+    CHECK(s_fixture.tick_count == 1U);
+    CHECK(s_fixture.sleep_after_tick_ms == 1U);
+    CHECK(s_fixture.render_count == 2U);
+    CHECK(s_fixture.display_begin_count == 2U);
+    CHECK(s_fixture.display_dirty_count == 2U);
+    CHECK(s_fixture.display_clear_count == 2U);
+    CHECK(s_fixture.display_present_count == 2U);
+    CHECK(s_fixture.display_abort_count == 0U);
+    CHECK(!s_fixture.batch_active);
+    CHECK(s_fixture.events[0] == HK_APP_EVENT_MEDIA);
+    CHECK(s_fixture.events[1] == HK_APP_EVENT_INPUT);
+    CHECK(s_fixture.events[2] == HK_APP_EVENT_WAKEUP);
+    CHECK(s_fixture.events[3] == HK_APP_EVENT_TIMER);
+    CHECK(app_runtime_integration_close(HK_APP_STOP_BACK) == HK_OK);
+    CHECK(s_fixture.events[4] == HK_APP_EVENT_RUNTIME_CLOSE);
+    CHECK(s_fixture.event_count == 5U);
+    for(uint8_t index = 0U; index < s_fixture.event_count; index++)
+        CHECK(s_fixture.sequences[index] == (uint64_t)index + 1U);
+    CHECK(s_fixture.stop_count == 1U);
+    CHECK(s_fixture.stop_reason == HK_APP_STOP_BACK);
+    CHECK(app_runtime_integration_active() == NULL);
+
+    CHECK(app_runtime_integration_open(&s_secondary_app, &snapshot) == HK_OK);
+    CHECK(s_fixture.secondary_enter_count == 1U);
+    CHECK(app_runtime_integration_close(HK_APP_STOP_SWITCH) == HK_OK);
+    CHECK(s_fixture.secondary_exit_count == 1U);
+    CHECK(app_runtime_integration_active() == NULL);
+    printf("APP_RUNTIME_PRODUCTION_OK\n");
+    return 0;
+}
+
+hk_result_t camera_light_retire(hk_deadline_t deadline)
+{ (void)deadline; return HK_OK; }
+void app_data_retire(void) {}
+void app_camera_retire(void) {}
+hk_result_t external_link_service_claim(uint64_t features, hk_external_link_t *session)
+{
+    return hk_external_link_open(hk_external_link_service(), features, session);
+}
+void external_link_service_restore(const hk_external_link_t *session) { (void)session; }
+
+#ifndef APP_RUNTIME_PRODUCTION_REAL_SETTINGS_LIGHTS
+void settings_lights_suspend(uint32_t channels) { (void)channels; }
+void settings_lights_restore(uint32_t channels) { (void)channels; }
+#endif
