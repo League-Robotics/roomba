@@ -67,9 +67,13 @@ GPIO22, 23, 24 are held low (driving them high meets no contention).
 
 ## HuskyLens
 
-Working since 2026-12-15: original HuskyLens on a CP2102 USB-to-serial adapter,
-`/dev/ttyUSB0`, **9600** 8N1 (Protocol Type in its General Settings; leave the
-menu with Save & Return or the setting is lost).
+Original HuskyLens (SEN0305), **looking up at the ceiling since 2026-12-17**,
+running our own firmware from [firmware/huskylens/](../firmware/huskylens/UPSTREAM.md)
+(a vendored copy of HackyLens). It reads **25h9** tags over the whole 320 x 240
+picture, about 3.5 times a second, and starts doing so at power-on (hold BACK
+for the menu). DFRobot's firmware read 36h11 only and gave no corners.
+
+It hangs on a CP2102 USB-to-serial adapter, `/dev/ttyUSB0`, **115200** 8N1:
 
 | HuskyLens | Adapter |
 |---|---|
@@ -78,15 +82,26 @@ menu with Save & Return or the setting is lost).
 | − | GND |
 | + | not connected |
 
-The HuskyLens is powered by a USB power bank through its own USB port. Keep the
-ground wire to the adapter: the data lines need it.
+The HuskyLens is powered through its own USB port. Keep the ground wire to the
+adapter: the data lines need it.
 
-Check: send `55 AA 11 00 2C 3C`, expect `55 AA 11 00 2E 3E`.
+`roomba-eyes` asks it ten times a second for the tags and their four corners
+(request `GET_TAGS`, see UPSTREAM.md) and works out a position with
+`tools/ceiling.py` and `tools/husky_model.json`: `husky.pose` in `/state.json`.
+**That file is a guess** (`"calibrated": false`): focal length, lens bend, tilt
+and where the lens sits on the robot are not measured, so the robot does not
+drive by this position yet. To do: on the floor, focal length from a tag's size
+straight overhead, then tilt and mount from turning on the spot.
+
+New firmware goes in through the lens's own USB port from the Mac (UPSTREAM.md).
 
 ## Camera
 
-Raspberry Pi Camera Module 3 (`imx708`, wide lens) on the ribbon connector,
-looking **up** at the shop ceiling. Test picture: `rpicam-still -n -o test.jpg`.
+Raspberry Pi Camera Module 3 (`imx708`, wide lens) on the ribbon connector.
+**Since 2026-12-17 it looks forward**, and the HuskyLens looks up. What follows
+was written while it looked up: `ceiling_model.json`'s lens and
+`ceiling_mount.json` no longer describe it, so the position in `pose` is not to
+be trusted until the cameras' jobs are moved over in `roomba-eyes`. Test picture: `rpicam-still -n -o test.jpg`.
 
 ### The eyes: web page and live position
 
@@ -185,7 +200,9 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
   the last one fetched, then the copy installed by `site.yml`.
 - Log: `journalctl -u roomba-hub` on kjarr.
 
-### What the HuskyLens can do
+### What the HuskyLens could do with DFRobot's firmware (to 2026-12-17)
+
+Replaced: see HuskyLens above. Kept for the record.
 
 The eyes service switches it to Tag Recognition at start. It sends boxes, never
 pictures, over serial. Its ids are the order tags were taught in, not the

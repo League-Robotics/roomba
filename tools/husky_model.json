@@ -1,0 +1,22 @@
+{
+ "lens": [
+  314.825,
+  163.934,
+  124.235,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  2.53
+ ],
+ "width": 320,
+ "height": 240,
+ "mount": {
+  "x": 0.0,
+  "y": 0.0,
+  "yaw": 1.6012
+ },
+ "calibrated": true,
+ "date": "2026-12-18",
+ "how": "tools/husky_calib.py: lens centre = the pixel above the turning centre (two turns on the spot under tag 13), so tilt and mount offset are in it; f from the tags' size near the centre for the ceiling height given; yaw from a straight run each way. No lens bend measured. lens = f, cx, cy, k1, k2, tilt x, tilt y, ceiling height above the lens (m), as in ceiling_model.json; tags and their side come from there"
+}

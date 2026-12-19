@@ -11,10 +11,10 @@ svg{display:block;width:100%}.bad{color:var(--warn)}#mapbox{grid-column:1/-1}
 </style>
 <header><h1>Minotaur's eyes</h1><span id="pose" role="status">Connecting…</span><span id="robot" role="status"></span></header>
 <main>
-<section><h2>Ceiling camera</h2><div class="view" style="aspect-ratio:16/9"><img id="cam" alt="Live view of the shop ceiling"><svg id="camo" viewBox="0 0 1536 864"></svg></div><p id="caminfo"></p></section>
-<section><h2>HuskyLens</h2><div class="view" style="aspect-ratio:4/3"><svg id="hus" viewBox="0 0 320 240"></svg></div><p id="husinfo"></p>
-<p>This HuskyLens can't send video over its cable. These are the boxes it reports, drawn where it sees them.</p></section>
-<section id="mapbox"><h2>Where it is</h2><svg id="map" role="img" aria-label="Shop map with the robot and tags"></svg><p>North is up. Green tags are in the ceiling camera's view now. Square tags are on the ceiling, diamonds are on walls.</p></section>
+<section><h2>Front camera (Pi)</h2><div class="view" style="aspect-ratio:16/9"><img id="cam" alt="Live view of the shop ceiling"><svg id="camo" viewBox="0 0 1536 864"></svg></div><p id="caminfo"></p></section>
+<section><h2>Up camera (HuskyLens)</h2><div class="view" style="aspect-ratio:4/3"><svg id="hus" viewBox="0 0 320 240"></svg></div><p id="husinfo"></p>
+<p>The HuskyLens looks up at the ceiling and runs our own firmware. It can't send video over its cable: these are the 25h9 tags it reports, drawn where it sees them. The position worked out from them is shown below the picture; until the lens is measured it is a rough guess and the robot does not drive by it.</p></section>
+<section id="mapbox"><h2>Where it is</h2><svg id="map" role="img" aria-label="Shop map with the robot and tags"></svg><p>North is up. Green tags are in the front camera's view now. Square tags are on the ceiling, diamonds are on walls.</p></section>
 </main>
 <script>
 const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
@@ -39,8 +39,8 @@ function draw(st){const c=st.camera,o=$('camo');o.replaceChildren();
  for(const i in c.tags||{}){const q=c.tags[i],used=map&&(i in map.ceiling||i in map.wall),col=used?'#b7e34a':'#ffb454';el(o,'polygon',{points:q.map(p=>p.join()).join(' '),fill:'none',stroke:col,'stroke-width':5});el(o,'text',{x:Math.max(...q.map(p=>p[0]))+8,y:q[0][1],fill:col,'font-size':44,'font-weight':700,stroke:'#000','stroke-width':8,'paint-order':'stroke'},i)}
  const n=Object.keys(c.tags||{});info('caminfo',c.ok?(n.length?`Tags in view: ${n.join(', ')}. `:'No tags in view. ')+`Checking ${c.rate_hz} pictures a second.`:'Camera is not working: '+(c.error||'starting'),!c.ok);
  const h=st.husky,g=$('hus');g.replaceChildren();el(g,'path',{d:'M150 120h20M160 110v20',stroke:'#5d6973','stroke-width':1.5});
- for(const b of h.boxes){const col=b.id?'#b7e34a':'#ffffff';el(g,'rect',{x:b.x-b.w/2,y:b.y-b.h/2,width:b.w,height:b.h,fill:'none',stroke:col,'stroke-width':2});el(g,'text',{x:b.x-b.w/2,y:b.y-b.h/2-4,fill:col,'font-size':13},b.id?`Taught tag ${b.id}`:'Untaught tag')}
- info('husinfo',h.ok?(h.boxes.length?`Sees ${h.boxes.length}.`:'Sees no tags.'+(h.last_seen?` Last saw one ${Math.round(st.now-h.last_seen)} s ago.`:''))+` ${h.learned} tags taught.`+(h.tag_mode_accepted?'':' It did not accept tag mode.'):'HuskyLens is not answering: '+(h.error||'starting'),!h.ok||!h.tag_mode_accepted);
+ for(const b of h.boxes){const col='#b7e34a';el(g,'polygon',{points:b.corners.map(p=>p.join()).join(' '),fill:'none',stroke:col,'stroke-width':2});el(g,'text',{x:b.x-b.w/2,y:b.y-b.h/2-4,fill:col,'font-size':13},`Tag ${b.id}`)}
+ info('husinfo',h.ok?(h.tag_app?(h.boxes.length?`Sees ${h.boxes.map(b=>'tag '+b.id).join(', ')}.`+(h.pose?` Position ${h.pose.x.toFixed(2)} north, ${h.pose.y.toFixed(2)} west, heading ${Math.round(h.pose.th*180/Math.PI)}°${h.pose.calibrated?'':' (rough guess: lens not measured)'}.`:' None of them is on the ceiling map.'):'Sees no tags.'+(h.last_seen?` Last saw one ${Math.round(st.now-h.last_seen)} s ago.`:'')):'Its AprilTag app is not running: start it on the lens.'):'HuskyLens is not answering: '+(h.error||'starting'),!h.ok||!h.tag_app);
  const R=st.robot,B=R.battery;info('robot',({asleep:'Asleep: press Clean to wake it',awake:'Awake',driving:'Driving'}[R.state]||'')+(R.last_clean?`. Clean pressed ${Math.round(st.now-R.last_clean)} s ago`:'')+(B?`. Battery ${B.percent}%${B.on_charger?(B.charging?', charging':', on the charger'):''}`:''),R.state=='asleep'||B&&B.percent<25);
  const p=st.last_pose,age=p?st.now-p.t:0;info('pose',p?`${Math.abs(p.x).toFixed(2)} m ${p.x<0?'south':'north'}, ${Math.abs(p.y).toFixed(2)} m ${p.y<0?'east':'west'} of the map's centre mark, heading ${Math.round(p.th*180/Math.PI)}°`+(age<2?` from tag${p.tags.length>1?'s':''} ${p.tags.join(', ')}`:`, last known ${Math.round(age)} s ago`):'Position unknown: no ceiling tags seen yet',!p||age>=2);drawMap(st)}
 async function tick(){if(document.hidden)return setTimeout(tick,1000);try{draw(await(await fetch('/state.json',{signal:AbortSignal.timeout(4000)})).json())}catch(e){info('pose','No connection to the robot',true)}setTimeout(tick,300)}

@@ -72,6 +72,7 @@
         - {src: ../../tools/ceiling.py, dest: ceiling.py}
         - {src: ../../tools/ceiling_model.json, dest: ceiling_model.json}
         - {src: ../../tools/ceiling_mount.json, dest: ceiling_mount.json}
+        - {src: ../../tools/husky_model.json, dest: husky_model.json}
         - {src: ../../../x-drive/pis/slam/shop_model/model.json, dest: shop_model.json}
         - {src: ../../../x-drive/pis/slam/site_map.json, dest: site_map.json}
       notify: Restart roomba-eyes

@@ -17,6 +17,7 @@
 #include "../../services/camera_session_preferences.h"
 #include "../../services/core1_executor.h"
 #include "../../services/vision_result_service.h"
+#include "../../services/tag_corners.h"
 #include "../../ui/camera_status_view.h"
 #include "../../ui/camera_view.h"
 #include "apriltag_detector.h"
@@ -360,6 +361,26 @@ static void apriltag_update_results(uint64_t now_us)
         }
     }
     vision_result_publish(VISION_SOURCE_APRILTAG, width, height, items, published_count);
+    {
+        static tag_corner_snapshot_t corners;
+        corners.scan++;
+        corners.width = APRILTAG_INPUT_W;
+        corners.height = APRILTAG_INPUT_H;
+        corners.count = 0U;
+        for(uint8_t i = 0; i < count && corners.count < TAG_CORNER_MAX; i++)
+        {
+            tag_corner_item_t *item = &corners.items[corners.count++];
+            item->id = results[i].id;
+            item->hamming = results[i].hamming;
+            item->confidence = results[i].confidence;
+            for(uint8_t corner = 0U; corner < 4U; corner++)
+            {
+                item->corners[corner][0] = results[i].corners_q5[corner][0];
+                item->corners[corner][1] = results[i].corners_q5[corner][1];
+            }
+        }
+        tag_corners_publish(&corners);
+    }
     if(count)
     {
         g_read_count++;

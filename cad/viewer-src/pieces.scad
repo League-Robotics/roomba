@@ -47,3 +47,5 @@ else if (piece == "original")  irobot("../bin/c2binbottomwithoutcaster.stl");
 else if (piece == "fit_test")  fit_test();
 else if (piece == "rivets")    for (p = lego_holes) rivet_post(p);
 else if (piece == "lego_plate") lego_plate();
+else if (piece == "long_rivets") long_rivet_posts();
+else if (piece == "long_plates") long_lego_plates();

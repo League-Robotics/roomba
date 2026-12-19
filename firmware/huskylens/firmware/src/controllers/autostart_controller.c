@@ -29,6 +29,8 @@ void autostart_controller_start(void)
     }
 
     if(id == HK_AUTOSTART_OFF)
+        id = 5U;    /* ours: with nothing chosen, start APRILTAG (apps/apriltag/app.toml) */
+    if(id == HK_AUTOSTART_OFF)
     {
         printf("[BOOT] autostart=OFF\r\n");
         shell_show_menu();

@@ -10,9 +10,10 @@ out where the robot is, and shows both on a web page. Runs on the Pi as a servic
     /walls.json                        recent wall tag sightings, placed on the shop map
     /map.json                          shop outline, obstacles and tags
 
-The original HuskyLens never sends pictures over its serial cable, only the boxes
-it has recognised, so the page draws those. Its ids are the order tags were
-taught in (0 = not taught), not the printed numbers. Keep it on 9600 baud.
+The HuskyLens runs our own firmware (firmware/huskylens, from HackyLens), which
+reads 25h9 tags. It sends no pictures over its serial cable, only each tag's
+printed number and box, so the page draws those. 115200 baud; its AprilTag app
+must be running (Settings, Autostart on the lens).
 """
 import collections, fcntl, json, math, os, struct, subprocess, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,9 +23,13 @@ import ceiling
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT, WIDTH, HEIGHT, FPS = 8080, 1536, 864, 4
 KEEP_AWAKE_PERCENT = 25        # below this, off the dock, the robot is left to sleep
-HUSKY_DEV = "/dev/ttyUSB0"
+HUSKY_DEV, HUSKY_BAUD = "/dev/ttyUSB0", 115200
 cv2.setNumThreads(2)                       # leave the Pi room to answer the page
 model, mount = json.load(open(ceiling.MODEL)), json.load(open(ceiling.MOUNT))
+HUSKY_MODEL = os.path.join(HERE, "husky_model.json")          # the up camera's lens and mount; "calibrated": false is a guess
+husky_model = json.load(open(HUSKY_MODEL)) if os.path.exists(HUSKY_MODEL) else None
+if husky_model: husky_model.update(tags=model["tags"], side=model["side"])
+UP_IS_HUSKY = bool(husky_model and husky_model.get("calibrated"))      # the robot's position then comes from the HuskyLens, not the Pi camera
 lock = threading.Condition(); asked = {"t": 0.0}; IDLE_AFTER = 30.0
 frame = {"n": 0, "t": 0.0, "jpg": None}
 state = {"camera": {"ok": False}, "pose": None, "last_pose": None, "husky": {"ok": False, "boxes": []},
@@ -45,7 +50,9 @@ def camera_loop():
            "--codec", "mjpeg", "-q", "70", "--flush", "--exposure", "sport", "--autofocus-mode", "manual", "--lens-position", "0.4", "-o", "-"]
     while True:
         if not wanted():
-            with lock: state["camera"] = {"ok": False, "resting": True}; state["pose"] = None; frame["jpg"] = None
+            with lock:
+                state["camera"] = {"ok": False, "resting": True}; frame["jpg"] = None
+                if not UP_IS_HUSKY: state["pose"] = None
             while not wanted(): time.sleep(0.3)
             state["camera"] = {"ok": False, "error": "starting"}
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); buf = b""
@@ -73,7 +80,8 @@ def tag_loop():
         try:
             im = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_GRAYSCALE)
             found = ceiling.corners(im) if im is not None else {}
-            r = ceiling.robot_pose(found, model, mount); source = "ceiling"
+            # Since 2026-12-17 this camera looks forward and the HuskyLens up: with a measured husky_model.json the position is husky_loop's
+            r = None if UP_IS_HUSKY else ceiling.robot_pose(found, model, mount); source = "ceiling"
             for i, q in found.items():
                 if str(i) in model["tags"]: continue
                 v = ceiling.wall_view(q, model)
@@ -95,41 +103,71 @@ def tag_loop():
             if frame["jpg"] is None: continue        # the camera went to rest meanwhile
             state["camera"] = {"ok": True, "t": t, "n": n, "rate_hz": round(rate, 1), "width": WIDTH, "height": HEIGHT,
                                "tags": {str(i): (q * k).round(1).tolist() for i, q in found.items()}}
+            if UP_IS_HUSKY: continue
             old = state["pose"]; state["pose"] = pose
             # "driving" only says a drive session has the serial port; this says whether it moves, and when that was seen
             if pose and old and t > old["t"]: state["robot"].update(moving=math.hypot(pose["x"] - old["x"], pose["y"] - old["y"]) > 0.03 * (t - old["t"]) + 0.01
                                                                     or abs(ceiling.wrap(pose["th"] - old["th"])) > 0.1 * (t - old["t"]) + 0.02, moving_t=t)
             if pose: state["last_pose"] = pose
 
-def husky_frame(s, cmd, data=b""):
-    f = bytes([0x55, 0xAA, 0x11, len(data), cmd]) + data; s.write(f + bytes([sum(f) & 255]))
+def husky_crc(data):
+    c = 0xFFFF
+    for x in data:
+        c ^= x << 8
+        for _ in range(8): c = ((c << 1) ^ 0x1021 if c & 0x8000 else c << 1) & 0xFFFF
+    return c
 
-def husky_read(s):
-    """One (command, data) reply, or None."""
-    h = s.read(5)
-    while len(h) == 5 and h[:3] != b"\x55\xaa\x11": h = h[1:] + s.read(1)
-    if len(h) < 5: return None
-    d = s.read(h[3] + 1)
-    return (h[4], d[:-1]) if len(d) == h[3] + 1 and (sum(h) + sum(d[:-1])) & 255 == d[-1] else None
+def husky_ask(s, kind, payload=b""):
+    """One request to the lens's firmware (firmware/huskylens/docs/EXTERNAL_LINK_PROTOCOL.md); its reply's payload, or None."""
+    body = bytes([1, kind]) + struct.pack("<HH", 1, len(payload)) + payload
+    s.reset_input_buffer(); s.write(b"HK" + body + struct.pack("<H", husky_crc(body)))
+    h = s.read(8)
+    while len(h) == 8 and h[:2] != b"HK": h = h[1:] + s.read(1)
+    if len(h) < 8: return None
+    n = struct.unpack("<H", h[6:8])[0]; d = s.read(n + 2)
+    ok = len(d) == n + 2 and h[3] == kind | 0x80 and husky_crc(h[2:] + d[:n]) == struct.unpack("<H", d[n:])[0]
+    return d[:n] if ok else None
 
 def husky_loop():
     while True:
         try:
-            with serial.Serial(HUSKY_DEV, 9600, timeout=0.4) as s:
-                s.reset_input_buffer(); husky_frame(s, 0x2D, struct.pack("<H", 5)); r = husky_read(s)      # 5 = tag recognition
-                tag_mode = bool(r and r[0] == 0x2E); last_seen = None
+            with serial.Serial(HUSKY_DEV, HUSKY_BAUD, timeout=0.4) as s:
+                last_seen = None; scan = None; moved = time.time()
                 while True:
-                    s.reset_input_buffer(); husky_frame(s, 0x20); r = husky_read(s)
-                    if not r or r[0] != 0x29: raise IOError("no answer from the HuskyLens")
-                    n, learned = struct.unpack("<HH", r[1][:4]); boxes = []
-                    for _ in range(min(n, 20)):
-                        b = husky_read(s)
-                        if b and b[0] == 0x2A: boxes.append(dict(zip(("x", "y", "w", "h", "id"), struct.unpack("<5H", b[1][:10]))))
+                    r = husky_ask(s, 4)                                   # GET_TAGS: ours, each tag with its four corners
+                    if r is None or len(r) < 10: raise IOError("no answer from the HuskyLens")
+                    n_scan, n, units, w, h = struct.unpack("<IBBHH", r[:10]); boxes = []
+                    if n_scan != scan: scan = n_scan; moved = time.time()
+                    running = time.time() - moved < 3                      # the scan count stands still when its AprilTag app is closed
+                    for k in range(min(n, (len(r) - 10) // 22) if running else 0):
+                        tag, ham, _, conf = struct.unpack("<HBBH", r[10 + 22 * k:16 + 22 * k])
+                        q = [[v / units for v in struct.unpack("<hh", r[16 + 22 * k + 4 * c:20 + 22 * k + 4 * c])] for c in range(4)]
+                        xs, ys = [c[0] for c in q], [c[1] for c in q]
+                        boxes.append({"id": tag, "x": sum(xs) / 4, "y": sum(ys) / 4, "w": max(xs) - min(xs), "h": max(ys) - min(ys),
+                                      "corners": q, "hamming": ham, "confidence": conf})
                     if boxes: last_seen = time.time(); husky_log.append({"t": last_seen, "boxes": boxes})
-                    state["husky"] = {"ok": True, "t": time.time(), "tag_mode_accepted": tag_mode, "learned": learned, "boxes": boxes, "last_seen": last_seen}
-                    time.sleep(0.15)
+                    pose = None
+                    if boxes and husky_model:
+                        # the lens gives corners in the other turn than OpenCV, and counts pixels from their edge
+                        r = ceiling.robot_pose({b["id"]: np.array(b["corners"])[[1, 0, 3, 2]] - 0.5 for b in boxes}, husky_model, husky_model["mount"])
+                        if r: pose = {"t": last_seen, "x": round(r[0], 4), "y": round(r[1], 4), "th": round(r[2], 4), "fit_m": round(r[3], 4),
+                                      "calibrated": bool(husky_model.get("calibrated")), "tags": sorted(b["id"] for b in boxes if str(b["id"]) in model["tags"])}
+                    if UP_IS_HUSKY:
+                        with lock:
+                            old = state["pose"]; fresh = pose if pose and pose["tags"] else None
+                            state["pose"] = fresh and {**fresh, "source": "husky"}
+                            if fresh:
+                                state["last_pose"] = state["pose"]
+                                if old and fresh["t"] > old["t"]:
+                                    dt = fresh["t"] - old["t"]
+                                    state["robot"].update(moving=math.hypot(fresh["x"] - old["x"], fresh["y"] - old["y"]) > 0.03 * dt + 0.02
+                                                          or abs(ceiling.wrap(fresh["th"] - old["th"])) > 0.1 * dt + 0.03, moving_t=fresh["t"])
+                    state["husky"] = {"ok": True, "t": time.time(), "tag_app": running, "scan": n_scan, "size": [w, h], "boxes": boxes, "last_seen": last_seen, "pose": pose}
+                    time.sleep(0.1)
         except Exception as e:
-            state["husky"] = {"ok": False, "error": str(e), "boxes": []}; time.sleep(2)
+            state["husky"] = {"ok": False, "error": str(e), "boxes": []}
+            if UP_IS_HUSKY: state["pose"] = None
+            time.sleep(2)
 
 def button_loop():
     """Notice presses of the Clean button. Asleep, the robot answers nothing until

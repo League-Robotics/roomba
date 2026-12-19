@@ -13,6 +13,7 @@
 #include "external_link_protocol.h"
 #include "settings_persistence.h"
 #include "settings_service.h"
+#include "tag_corners.h"
 #include <hackylens/capability/vision.h>
 
 #define LINK_RESULT_HEADER_SIZE 10U
@@ -109,6 +110,34 @@ static uint16_t make_response(const hk_link_message_t *request, uint8_t *frame, 
             write_u16(wire + 12, item->confidence);
             write_u16(wire + 14, item->reserved);
             payload_length += LINK_ITEM_WIRE_SIZE;
+        }
+    }
+    else if(request->type == HK_LINK_GET_TAGS)
+    {
+        /* scan:u32 count:u8 units:u8 width:u16 height:u16, then per tag
+         * id:u16 hamming:u8 0:u8 confidence:u16 and four x:i16 y:i16 corners. */
+        tag_corner_snapshot_t tags;
+        response_type = HK_LINK_TAGS;
+        tag_corners_read(&tags);
+        write_u32(payload, tags.scan);
+        payload[4] = tags.count;
+        payload[5] = TAG_CORNER_UNITS;
+        write_u16(payload + 6, tags.width);
+        write_u16(payload + 8, tags.height);
+        payload_length = 10U;
+        for(uint8_t i = 0U; i < tags.count; i++)
+        {
+            uint8_t *wire = payload + payload_length;
+            write_u16(wire, tags.items[i].id);
+            wire[2] = tags.items[i].hamming;
+            wire[3] = 0U;
+            write_u16(wire + 4, tags.items[i].confidence);
+            for(uint8_t corner = 0U; corner < 4U; corner++)
+            {
+                write_u16(wire + 6 + corner * 4U, (uint16_t)tags.items[i].corners[corner][0]);
+                write_u16(wire + 8 + corner * 4U, (uint16_t)tags.items[i].corners[corner][1]);
+            }
+            payload_length += 22U;
         }
     }
     else if(request->type == HK_LINK_PING)

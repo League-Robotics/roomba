@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the 3D viewer pages (viewer/bin_bottom.html, bin_fit_test.html, bin_lego.html,
-# plate_frame.html, bin_bay.html, bin_long.html, bin_addon.html)
+# plate_frame.html, bin_bay.html, bin_long.html, bin_addon.html, hub_frame.html)
 # the garage way: http://robot-garage.home/cad-design-projects/3d-viewer
 # pieces.scad gives one STL per part; pack.py packs them into template.html.
 set -euo pipefail
@@ -14,20 +14,22 @@ pieces() {
     bin_fit_test) echo "fit_test screws latch" ;;
     bin_lego)     echo "shell rivets lego_plate screws latch" ;;
     bin_bay)      echo "shell latch free_space keepout" ;;
-    bin_long)     echo "long_shell rivets lego_plate screws keepout" ;;
+    bin_long)     echo "long_shell long_rivets long_plates screws keepout" ;;
     bin_addon)    echo "addon shell rivets lego_plate keepout" ;;
+    hub_frame)    echo "hub_frame hub_sheet hub_body hub_pins" ;;
     plate_frame)  echo "frame_left frame_middle frame_right link_pins faceplate button_panel buttons grommet screws channel serial_plug cable panels_three panel_middle panel_side_front panel_side_rear" ;;
   esac
 }
 src() {   # page, piece
   case $1/$2 in
     plate_frame/*) echo pieces_frame.scad ;;
+    hub_frame/*) echo pieces_hub.scad ;;
     bin_bay/free_space|*/keepout) echo pieces_bay.scad ;;
     *) echo pieces.scad ;;
   esac
 }
 
-for v in ${*:-bin_bottom bin_fit_test bin_lego plate_frame bin_bay bin_long bin_addon}; do   # or only the pages named
+for v in ${*:-bin_bottom bin_fit_test bin_lego plate_frame bin_bay bin_long bin_addon hub_frame}; do   # or only the pages named
   dir=stl/$v; rm -rf "$dir"; mkdir -p "$dir"
   for p in $(pieces $v); do
     log=$("$openscad" --backend=manifold -D 'part="none"' -D "piece=\"$p\"" \
@@ -46,3 +48,4 @@ rm -f ../print/plate_frame.stl
 for p in left middle right; do
   "$openscad" --backend=manifold -D "part=\"$p\"" --export-format binstl -o "../print/plate_frame_$p.stl" ../scad/plate_frame.scad 2>/dev/null
 done
+"$openscad" --backend=manifold --export-format binstl -o ../print/hub_frame.stl ../scad/hub_frame.scad 2>/dev/null

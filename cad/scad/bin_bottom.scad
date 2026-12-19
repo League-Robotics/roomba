@@ -32,18 +32,42 @@ pilot_d = 2.05;
 lego_n = [19, 11];
 // Plate thickness without studs (Lego: 3.2)
 lego_t = 3.2;
-// Rivet post diameter (Lego holes are 4.8)
-rivet_d = 4.5;
+// Rivet post diameter (Lego holes are 4.8). Was 4.5: hard to get a plate onto posts
+// that are a little out of line. 4 is Eric's number (2026-12-18)
+rivet_d = 4;
 // How far each post stands above the plate, to melt over
 rivet_out = 11;
 
 /* [Long bin] */
-// Outside of the end wall. The robot's lip is at 30.3 (scan)
-end_y = 29.6;
+// Eric, 2026-12-18: the add-on printed with its end at 29.6, taped tight to a bin and
+// seated, stood 3.5 mm short of the ridge on the bay's front wall (his first number, 4, was looser tape).
+bay_gap = 3.5;
+// Our pick: stay 0.7 from that ridge, as the first print did (by the scan) and seated
+ridge_gap = 0.7;
+// Outside of the end wall
+end_y = 29.6 + bay_gap - ridge_gap;
+// Bottom edge of the end wall, a toe: the bay's edge is 1.0 past the ridge (scan: edge 31.3,
+// ridge 30.3), so this closes the gap seen from below. Only toe_h high: it stays below the chassis
+toe_y = end_y + ridge_gap + 1.0;
+toe_h = 1.1;
 // Gap above and below the robot's two tabs, in the end wall's pockets
 tab_gap = [0.6, 1.2];
-// Height of the stiffening rib behind the Lego plate, above the floor
-rib_h = 12.5;
+// The long bin's plates (Eric, 2026-12-18): two, side by side, turned so each is
+// 11 holes across and 19 front to back
+long_lego_n = [11, 19];
+long_lego_count = 2;
+// How far they sit above the floor. 0: flat on it (Eric, 2026-12-18)
+long_lego_lift = 0;
+// Radius of the floor's rear edge, inside. iRobot's is 143.55, and the plates' rear corners
+// would be 9 mm past it, so the long bin's back wall is steeper below the lip (Eric,
+// 2026-12-18: "change the slope"). 155 is our pick: 1.4 clear of the corners
+long_floor_r = 155;
+// Rear edge of the plates. Our pick: the middle of the room they have, front to back
+long_lego_y0 = -126.1;
+// Shoulder under each plate, diameter (only if they are lifted)
+shoulder_d = 8;
+// Height of a rib where iRobot's front wall was, above the floor. 0: the plates lie there
+rib_h = 0;
 
 /* [Hidden] */
 $fn = 64;
@@ -67,6 +91,14 @@ rear_outer = [[0, z_bottom], [144.22, z_bottom], [160.99, -19.32],
               [162.45, -14.25], [161.96, 0], [0, 0]];
 rear_inner = [[0, z_floor], [143.55, z_floor], [159.92, -17.05],
               [160.21, 0], [160.21, 1], [0, 1]];
+// The long bin's: the same from the lip up, steeper below it. The floor's edge moves out
+// by the same amount inside and outside, so the wall is 2.2 thick instead of 1.4
+long_out = long_floor_r - 143.55;
+rear_outer_long = [for (i = [0:len(rear_outer) - 1]) i == 1 ? rear_outer[1] + [long_out, 0] : rear_outer[i]];
+rear_inner_long = [for (i = [0:len(rear_inner) - 1]) i == 1 ? rear_inner[1] + [long_out, 0] : rear_inner[i]];
+$long_wall = false;                    // set inside long_shell()
+function rear_out() = $long_wall ? rear_outer_long : rear_outer;
+function rear_in()  = $long_wall ? rear_inner_long : rear_inner;
 
 // Screws that hold the two halves together, from below (mirrored in x).
 // [x, y, post r at z=0, recess r at z=0, z of recess roof]
@@ -118,6 +150,29 @@ module lego_plate() difference() {
         translate([lego_hole(i, j).x, lego_hole(i, j).y, z_floor - 1]) cylinder(h = 10, d = 4.8, $fn = 24);
 }
 
+// Long bin: the plates meet on the centre line. Six posts each: the corners and the
+// middle of the long sides (Eric, 2026-12-18), to make floor and plates one stiff piece
+long_lego_size = long_lego_n * lego_pitch;
+function long_lego_x0(k) = (k - long_lego_count / 2) * long_lego_size.x;
+function long_lego_hole(k, i, j) = [long_lego_x0(k) + lego_pitch * (i + 0.5), long_lego_y0 + lego_pitch * (j + 0.5)];
+long_lego_holes = [for (k = [0:long_lego_count - 1], i = [0, long_lego_n.x - 1], j = [0, (long_lego_n.y - 1) / 2, long_lego_n.y - 1])
+                   long_lego_hole(k, i, j)];
+long_lego_z = z_floor + long_lego_lift;
+
+module long_rivet_post(p) translate([p.x, p.y, z_floor - 1]) {
+    if (long_lego_lift > 0) cylinder(h = 1 + long_lego_lift, d = shoulder_d);
+    cylinder(h = 1 + long_lego_lift + lego_t + rivet_out, d = rivet_d);
+}
+module long_rivet_posts() intersection() {
+    for (p = long_lego_holes) long_rivet_post(p);
+    union() { rotate_extrude($fn = fn_big) polygon(rear_outer_long); translate([-200, -100, z_bottom]) cube([400, 200, 100]); }   // nothing through the back wall
+}
+module long_lego_plates() for (k = [0:long_lego_count - 1]) difference() {
+    translate([long_lego_x0(k), long_lego_y0, long_lego_z]) cube([long_lego_size.x, long_lego_size.y, lego_t]);
+    for (i = [0:long_lego_n.x - 1], j = [0:long_lego_n.y - 1])
+        translate([long_lego_hole(k, i, j).x, long_lego_hole(k, i, j).y, long_lego_z - 1]) cylinder(h = 10, d = 4.8, $fn = 24);
+}
+
 // ---- helpers ----
 
 module both() { children(); mirror([1, 0, 0]) children(); }
@@ -147,10 +202,10 @@ module outside() {
             // behind the side posts the right wall steps in by 0.35
             drafted(z_bottom, 0, t1) translate([-102.38, -140]) square([204.41, 50]);
         }
-        revolve(rear_outer);
+        revolve(rear_out());
     }
     intersection() {                                    // rear wall and lip
-        difference() { revolve(rear_outer); revolve(rear_inner); }
+        difference() { revolve(rear_out()); revolve(rear_in()); }
         translate([0, 0, z_bottom]) linear_extrude(-z_bottom) both()
             polygon([[0, -100], [94.0, -100], [207.4, -217.4], [0, -300]]);   // ends cut along a radius
         wing_tops();
@@ -166,7 +221,7 @@ module wing_tops()
 // ---- inside ----
 
 module inside() intersection() {
-    revolve(rear_inner);
+    revolve(rear_in());
     union() {
         // front room, wall to wall
         drafted(z_bottom, 0, -t1) hull() both() {
@@ -189,7 +244,7 @@ module inside() intersection() {
 module posts() intersection() {
     both() for (p = [post_side, post_mid, post_rear])
         post(p[0], p[1], p[2], z_bottom, p == post_rear ? socket_z : 0);
-    revolve(rear_outer);
+    revolve(rear_out());
 }
 
 module rear_sockets_wall() both() difference() {
@@ -248,7 +303,8 @@ module caster_hollow() at_caster([[0, z_bottom - 1], [23.5, z_bottom - 1], [23.2
 
 // The robot, read from the scan (tools/align_bay_scan.py; y and z good to 1 to 2 mm)
 tabs   = [[-97, -82], [72, 90.2]];     // x of the two tabs low on the cavity's front wall
-tab_y  = 27.65;                        // how far back they reach
+bay_fix = bay_gap - ridge_gap;         // the front wall and all on it are this much further forward than the scan says: 2.8
+tab_y  = 27.65 + bay_fix;              // how far back they reach
 tab_z  = [-22.9, -18.5];
 wall_ribs = [-94.2, 88.2];             // two upright ribs beside them reach back to 29.4
 wires  = [-86, -56];                   // what hangs from the roof here has the vacuum's wires on it
@@ -261,9 +317,11 @@ wire_sill = -21.5;                     // the end wall is open above this, at th
 hook_top  = -13;                       // the left pocket's top, under the wires
 wire_x = [-78, -52];
 
-module ext_outside() translate([0, 0, z_bottom]) linear_extrude(-z_bottom) hull() both() {
-    translate([ext_w - 4, end_y - 4]) circle(4);
-    translate([ext_w - 1, -27]) square(1);
+module ext_outside() translate([0, 0, z_bottom]) {
+    for (w = [[end_y, -z_bottom], [toe_y, toe_h]]) linear_extrude(w[1]) hull() both() {
+        translate([ext_w - 4, w[0] - 4]) circle(4);
+        translate([ext_w - 1, -27]) square(1);
+    }
 }
 module ext_inside() difference() {
     translate([0, 0, z_floor]) linear_extrude(40) hull() both() {
@@ -288,7 +346,8 @@ module wire_opening() {
     translate([wires[0] - 4, end_y - 8, hook_top]) cube([wire_x[1] - wires[0] + 4, 20, 40]);
 }
 
-module long_shell() difference() {
+module long_shell() { $long_wall = true; long_shell_(); }
+module long_shell_() difference() {
     union() {
         difference() { union() { outside(); ext_outside(); } inside(); ext_inside(); }
         posts();
@@ -357,7 +416,7 @@ module bin() {
         if (caster) caster_hollow();
     }
     for (p = standoffs) standoff(p);
-    if (electronics == "lego") for (p = lego_holes) rivet_post(p);
+    if (electronics == "lego") { if (long) long_rivet_posts(); else for (p = lego_holes) rivet_post(p); }
 }
 
 // Top 9 mm of the bin on a thin web: outline, rear curve, the six screws and
@@ -383,7 +442,7 @@ module fit_test() {
                 for (x = [-76:38:76]) translate([x - 15, -88]) square([30, 54]);
                 for (x = [-38:38:38]) translate([x - 15, -132]) square([30, 38]);
             }
-            revolve(rear_outer);
+            revolve(rear_out());
         }
         screw_holes();
     }

@@ -8,7 +8,9 @@
 #include "apriltag.h"
 #include "tag25h9.h"
 
-#define APRILTAG_QUAD_DECIMATE 2.0f
+/* 1.0 on the whole 320x240 ran core 1 out of memory (fault store); 2.0 misses
+ * ceiling tags of 16 to 23 px about every other try. */
+#define APRILTAG_QUAD_DECIMATE 1.5f
 #define APRILTAG_MIN_CLUSTER_PIXELS 24
 
 static uint8_t g_luma[APRILTAG_INPUT_W * APRILTAG_INPUT_H] __attribute__((aligned(64)));
@@ -118,7 +120,8 @@ uint8_t apriltag_decoder_scan(apriltag_decoder_t *decoder, uint16_t width,
         .buf = shared_luma(),
     };
     uint8_t count = 0U;
-    decoder->detector->quad_decimate = region && region->full_detail ?
+    decoder->detector->quad_decimate = region && region->full_detail &&
+                                       (uint32_t)region->width * region->height <= 160U * 120U ?
                                        1.0f : APRILTAG_QUAD_DECIMATE;
     decoder->detector->refine_edges = refine_edges != 0U;
     zarray_t *detections = apriltag_detector_detect(decoder->detector, &image);
@@ -152,6 +155,8 @@ uint8_t apriltag_decoder_scan(apriltag_decoder_t *decoder, uint16_t width,
                 int16_t y = scaled_coordinate(canonical_y, APRILTAG_INPUT_H, height);
                 result->corners[corner][0] = (float)canonical_x;
                 result->corners[corner][1] = (float)canonical_y;
+                result->corners_q5[corner][0] = (int16_t)(canonical_x * 32.0 + 0.5);
+                result->corners_q5[corner][1] = (int16_t)(canonical_y * 32.0 + 0.5);
                 if(x < min_x) min_x = x;
                 if(y < min_y) min_y = y;
                 if(x > max_x) max_x = x;

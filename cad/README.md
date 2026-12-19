@@ -100,13 +100,28 @@ Print flat side down, supports on, from the plate only (for the hooks). If the
 bin no longer latches with it on, lower `end_y`; if the tabs miss the pockets,
 change `tab_z`.
 
-## Long bin (first draft, not printed)
+First print (end wall at 29.6), taped tight to a bin and seated: 3.5 mm gap to
+the ridge on the bay's front wall (Eric, 2026-12-18; his first, looser number
+was 4). Second draft (2026-12-18, not printed): the end wall is 2.8 longer
+(`end_y`), which keeps the 0.7 from the ridge that the first print had by the
+scan; a toe 1.1 high at the bottom edge goes 1.7 further (`toe_y`) to close the
+gap seen from below, and stays below the chassis. The pockets moved 2.8 with
+the wall. So the scan's front wall is taken as 2.8 too far back (`bay_fix`).
+
+## Long bin (second draft, not printed)
 
 ![Plan, side view and the two pockets](bin_long_plan.png)
 
 `print/bin_bottom_long.stl`, `long=true`: the same space as part of one tray,
-226 × 195, with a stiffening rib behind the LEGO plate. For when a new bin is
-wanted anyway; try the pockets with the add-on first.
+226 × 199. Two LEGO 11 × 19 plates side by side, turned so the 19 runs front to
+back (Eric, 2026-12-18): 176 × 152 together, flat on the floor. With iRobot's
+back wall their rear corners would be 9 mm inside it, so below the lip the long
+bin's back wall is steeper (Eric: "change the slope"): the floor's rear edge is
+at radius 155 instead of 143.55 (`long_floor_r`, our pick), which leaves 1.4
+at the corners and 1.35 to the tab pockets. The short bins keep iRobot's wall.
+Twelve posts, six per plate (corners and the middle of the long sides), Ø4
+instead of 4.5 so plates go on more easily (Eric, 2026-12-18). No rib: the
+plates lie where it was.
 
 `tools/check_long_bin.py` checks both against the scan, seated and on the way
 in. `tools/plan_addon.py` and `tools/plan_long_bin.py` draw the pictures.
@@ -176,6 +191,36 @@ buttons and holes; islands out of the cable channel; not touching each other) an
 `viewer-src/build.sh` also writes the print files. It needs cad-cam-models
 (`proj/CAD/gears`) beside `robot-projects` for the LEGO fits and the panel
 model.
+
+## Hub frame (first draft, printed, not yet tried on the hub)
+
+![From above and from the side](hub_frame_plan.png)
+
+[scad/hub_frame.scad](scad/hub_frame.scad), `print/hub_frame.stl`: a LEGO
+frame the Waveshare USB hub is riveted to, so the hub pins onto a LEGO plate.
+Viewer: `http://127.0.0.1:8776/viewer/hub_frame.html`
+(`viewer-src/build.sh hub_frame`); picture: `tools/plan_hub_frame.py`.
+
+What Eric asked for (2026-12-18): three LEGO beams joined by thin connections
+(2 or 4 high, about three), not a full plate; "9 by whatever". The outer beams
+go under the hub's two slotted rails, flat on top, with oval tabs up through
+the slots that he melts down.
+
+- **Measured by Eric** (2026-11-05, for the Carvera's USB hub rack,
+  `carvera/design/usb-hub-rack`): six obround slots 10 × 3.6, 20 apart along
+  a row, the two rows 80 apart; the hub's sheet about 2 thick (his estimate).
+- 80 is ten LEGO units, so the outer beams are rows 1 and 11: 9 × 11 holes,
+  71.6 × 87.6, beams 7.6 high.
+- **Our picks:** three connections 4 high and one cell wide at x = −32, 0, 32,
+  on the underside so the part prints flat with the tabs up. Tabs 9.6 × 3.2
+  (0.2 clear each side, as the Carvera rack's hooks), 5 tall: 3 above the
+  sheet to melt. Pin holes: all nine in the middle beam, and only the end
+  cells of the outer beams (`outer_hole_cols`), so no hole is near a tab.
+- **Guessed:** the hub's outline (63 × 86.6 sheet, 66 × 73 × 25 body), from
+  the photo used for the Carvera rack. Only for the viewer.
+- Print as it stands, no supports.
+- **Printed 2026-12-18** on verlet: Generic PLA, 0.20 mm Standard, yellow,
+  48 min, 13.2 g. Not yet tried on the hub.
 
 ## Bin bottom, measured from the models
 

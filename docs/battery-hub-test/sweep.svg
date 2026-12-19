@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 460" width="860" height="460" font-family="system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<rect width="860" height="460" fill="#ffffff"/>
+<text x="64" y="28" font-size="17" font-weight="600" fill="#191919">Hub output voltage against load current</text>
+<text x="64" y="48" font-size="12.5" fill="#666666">One port, load stepped in 0.25 A steps; the port shut off at 2.75 A</text>
+<line x1="64" x2="710" y1="406.0" y2="406.0" stroke="#e4e4e4"/>
+<text x="56" y="410.0" font-size="12" fill="#666666" text-anchor="end">3.5</text>
+<line x1="64" x2="710" y1="358.0" y2="358.0" stroke="#e4e4e4"/>
+<text x="56" y="362.0" font-size="12" fill="#666666" text-anchor="end">3.75</text>
+<line x1="64" x2="710" y1="310.0" y2="310.0" stroke="#e4e4e4"/>
+<text x="56" y="314.0" font-size="12" fill="#666666" text-anchor="end">4</text>
+<line x1="64" x2="710" y1="262.0" y2="262.0" stroke="#e4e4e4"/>
+<text x="56" y="266.0" font-size="12" fill="#666666" text-anchor="end">4.25</text>
+<line x1="64" x2="710" y1="214.0" y2="214.0" stroke="#e4e4e4"/>
+<text x="56" y="218.0" font-size="12" fill="#666666" text-anchor="end">4.5</text>
+<line x1="64" x2="710" y1="166.0" y2="166.0" stroke="#e4e4e4"/>
+<text x="56" y="170.0" font-size="12" fill="#666666" text-anchor="end">4.75</text>
+<line x1="64" x2="710" y1="118.0" y2="118.0" stroke="#e4e4e4"/>
+<text x="56" y="122.0" font-size="12" fill="#666666" text-anchor="end">5</text>
+<line x1="64" x2="710" y1="70.0" y2="70.0" stroke="#e4e4e4"/>
+<text x="56" y="74.0" font-size="12" fill="#666666" text-anchor="end">5.25</text>
+<line x1="64.0" x2="64.0" y1="406" y2="411" stroke="#666666"/>
+<text x="64.0" y="426" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="171.7" x2="171.7" y1="406" y2="411" stroke="#666666"/>
+<text x="171.7" y="426" font-size="12" fill="#666666" text-anchor="middle">0.5</text>
+<line x1="279.3" x2="279.3" y1="406" y2="411" stroke="#666666"/>
+<text x="279.3" y="426" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<line x1="387.0" x2="387.0" y1="406" y2="411" stroke="#666666"/>
+<text x="387.0" y="426" font-size="12" fill="#666666" text-anchor="middle">1.5</text>
+<line x1="494.7" x2="494.7" y1="406" y2="411" stroke="#666666"/>
+<text x="494.7" y="426" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<line x1="602.3" x2="602.3" y1="406" y2="411" stroke="#666666"/>
+<text x="602.3" y="426" font-size="12" fill="#666666" text-anchor="middle">2.5</text>
+<line x1="710.0" x2="710.0" y1="406" y2="411" stroke="#666666"/>
+<text x="710.0" y="426" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<line x1="64" x2="710" y1="406" y2="406" stroke="#666666"/>
+<text x="387.0" y="450" font-size="12.5" fill="#666666" text-anchor="middle">Load current (A)</text>
+<text transform="translate(16,238.0) rotate(-90)" font-size="12.5" fill="#666666" text-anchor="middle">Voltage (V)</text>
+<path d="M65.7,125.7 L118.0,123.8 L172.1,131.4 L226.4,137.2 L280.0,144.9 L334.0,150.6 L387.6,158.3 L442.3,164.1 L496.6,171.8 L550.4,179.4 L604.1,187.1" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="65.7" cy="125.7" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="118.0" cy="123.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="172.1" cy="131.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="226.4" cy="137.2" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="280.0" cy="144.9" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="334.0" cy="150.6" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="387.6" cy="158.3" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="442.3" cy="164.1" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="496.6" cy="171.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="550.4" cy="179.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="187.1" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="187.1" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<text x="614.1" y="191.1" font-size="12.5" fill="#191919" font-weight="600">At the hub port</text>
+<path d="M65.5,125.5 L118.3,140.7 L172.5,167.0 L226.8,187.7 L280.2,209.2 L334.5,229.7 L388.1,249.3 L442.3,271.2 L496.6,290.6 L550.7,311.0 L604.1,332.8" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="65.5" cy="125.5" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="118.3" cy="140.7" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.5" cy="167.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="226.8" cy="187.7" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="280.2" cy="209.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="334.5" cy="229.7" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="388.1" cy="249.3" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="442.3" cy="271.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="496.6" cy="290.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="550.7" cy="311.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="332.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="332.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<text x="614.1" y="324.8" font-size="12.5" fill="#191919" font-weight="600">At the end of</text>
+<text x="614.1" y="339.8" font-size="12.5" fill="#191919">the USB cable</text>
+<path d="M65.7,123.8 L118.0,139.1 L172.1,162.2 L226.4,187.1 L280.0,210.2 L334.0,233.2 L387.6,256.2 L442.3,279.3 L496.6,302.3 L550.4,323.4 L604.1,346.5" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="65.7" cy="123.8" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="118.0" cy="139.1" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="172.1" cy="162.2" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="226.4" cy="187.1" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="280.0" cy="210.2" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="334.0" cy="233.2" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="387.6" cy="256.2" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="442.3" cy="279.3" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="496.6" cy="302.3" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="550.4" cy="323.4" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="346.5" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<circle cx="604.1" cy="346.5" r="4" fill="#00b894" stroke="#fff" stroke-width="2"/>
+<text x="614.1" y="366.5" font-size="12.5" fill="#191919" font-weight="600">At the load tester</text>
+<text x="656.2" y="398.0" font-size="12" fill="#666666" text-anchor="middle">port off at 2.75 A</text>
+</svg>

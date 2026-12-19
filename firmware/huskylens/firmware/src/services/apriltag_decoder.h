@@ -3,8 +3,9 @@
 
 #include <stdint.h>
 
-#define APRILTAG_INPUT_W 160U
-#define APRILTAG_INPUT_H 120U
+/* The whole 320x240 capture: the ceiling tags are small. */
+#define APRILTAG_INPUT_W 320U
+#define APRILTAG_INPUT_H 240U
 #define APRILTAG_MAX_HAMMING 1
 #define APRILTAG_REFINE_EDGES 0
 #define APRILTAG_RESULT_MAX 8U
@@ -18,7 +19,7 @@ typedef struct
     struct apriltag_family *family;
 } apriltag_decoder_t;
 
-/* A native window in the unrotated capture, up to 160x120 pixels.
+/* A native window in the unrotated capture, up to 320x240 pixels.
  * NULL means downsample the full frame. */
 typedef struct
 {
@@ -41,8 +42,10 @@ typedef struct
     int16_t h;
     int16_t center_x;
     int16_t center_y;
-    /* Subpixel corners in full-frame 160x120 coordinates, even for a crop. */
+    /* Subpixel corners in full-frame 320x240 coordinates, even for a crop. */
     float corners[4][2];
+    /* The same corners in 1/32 pixel, for the external link. */
+    int16_t corners_q5[4][2];
 } apriltag_result_t;
 
 /* One luma buffer is shared by both core-1 clients. Core 0 fills it only

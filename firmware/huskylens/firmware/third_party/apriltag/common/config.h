@@ -39,7 +39,7 @@
 #define APRILTAG_ENABLE_8_CONNECTIVITY      (1)
 #endif
 #ifndef APRILTAG_ENABLE_32BIT_UNIONFIND
-#define APRILTAG_ENABLE_32BIT_UNIONFIND     (0)
+#define APRILTAG_ENABLE_32BIT_UNIONFIND     (1)    // 320x240 is over 65,535 pixels
 #endif
 
 // Tag families.

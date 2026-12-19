@@ -130,6 +130,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
         <a href="bin_bay.html" id="nav-bin_bay">Bin bay scan</a>
         <a href="bin_long.html" id="nav-bin_long">Long bin</a>
         <a href="bin_addon.html" id="nav-bin_addon">Add-on tray</a>
+        <a href="hub_frame.html" id="nav-hub_frame">Hub frame</a>
       </nav>
       <h1 id="title"></h1>
       <p class="sub" id="sub"></p>
@@ -224,7 +225,7 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
   const BIN_GROUPS = [
     { name: 'Print', items: [
       { id: 'shell', label: 'Bin bottom', note: 'The body; everything that makes it fit is iRobot\'s geometry', mode: VIEW.variant === 'bin_bottom' ? 'ghost' : 'on', move: -1, meshes: [['shell', '#e2dccf']] },
-      { id: 'rivets', label: 'Rivet posts', note: '4, Ø4.5, 11 mm above the plate: melt the tops over', move: -1, meshes: [['rivets', '#c9b98f']] },
+      { id: 'rivets', label: 'Rivet posts', note: '4, Ø4, 11 mm above the plate: melt the tops over', move: -1, meshes: [['rivets', '#c9b98f']] },
       { id: 'standoffs', label: 'Pi standoffs', note: '4 posts, 58 × 49; Ø2.05 pilot for M2.5', move: -1, meshes: [['standoffs', '#c9b98f']] },
       { id: 'fit', label: 'Fit test', note: VIEW.variant === 'bin_bottom' ? 'Printed (green): only the top 9.5 mm of the bin bottom' : 'Outline, rear curve, 6 screws, 2 sockets', move: -1, meshes: [['fit_test', VIEW.variant === 'bin_bottom' ? '#3fd35a' : '#e2dccf']] },
     ]},
@@ -259,11 +260,11 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
   ];
   const LONG_GROUPS = [
     { name: 'Print', items: [
-      { id: 'long', label: 'Long bin bottom', note: 'Rib, end wall with two tab pockets, opening at the wires', move: -2, meshes: [['long_shell', '#e2dccf']] },
-      { id: 'rivets', label: 'Rivet posts', note: '4, as on the short Lego bin', move: -2, meshes: [['rivets', '#c9b98f']] },
+      { id: 'long', label: 'Long bin bottom', note: 'Steeper back wall, end wall with two tab pockets, opening at the wires', move: -2, meshes: [['long_shell', '#e2dccf']] },
+      { id: 'rivets', label: 'Rivet posts', note: '12, six per plate, Ø4; 11 mm above the plates to melt over', move: -2, meshes: [['long_rivets', '#c9b98f']] },
     ]},
     { name: 'Goes in it', items: [
-      { id: 'plate', label: 'Lego plate, 19 × 11', note: '152 × 88 mm, where it was', move: -1, meshes: [['lego_plate', '#d63b2f']] },
+      { id: 'plate', label: 'Two Lego plates, 11 × 19', note: 'Side by side, 176 × 152 mm together, flat on the floor', move: -1, meshes: [['long_plates', '#d63b2f']] },
       { id: 'screws', label: 'Case screws', note: '6, from below. Size is a guess', mode: 'off', move: -3, meshes: [['screws', '#7f868d']] },
     ]},
     { name: 'The robot', items: [
@@ -284,7 +285,18 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       { id: 'scan', label: 'Scan', note: 'Turn it on and look from below to see the tabs in their pockets', mode: 'off', move: 0, meshes: [['scan', '#7f868d']] },
     ]},
   ];
-  const GROUPS = { plate_frame: FRAME_GROUPS, bin_bay: BAY_GROUPS, bin_long: LONG_GROUPS, bin_addon: ADDON_GROUPS }[VIEW.variant] || BIN_GROUPS;
+  const HUB_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'hframe', label: 'Hub frame', note: '9 × 11 holes, 71.6 × 87.6. Beams 7.6 high, connections 4. Tabs 9.6 × 3.2, 5 tall: 3 above the hub\'s sheet to melt down', move: 0, meshes: [['hub_frame', '#e2dccf']] },
+    ]},
+    { name: 'Not printed', items: [
+      { id: 'hsheet', label: 'Hub\'s bottom sheet', note: 'Slots as you measured: 10 × 3.6, 20 apart, rows 80 apart. Outline 63 × 86.6 and thickness 2 are guesses', mode: 'ghost', move: 1, meshes: [['hub_sheet', '#8fb6dd']] },
+      { id: 'hbody', label: 'Hub\'s body', note: '66 × 73 × 25: a guess from the photo', mode: 'off', move: 1, meshes: [['hub_body', '#2f3133']] },
+      { id: 'hpins', label: '2L pins', note: 'Six shown, down into your Lego plate: the four corners and the middle beam\'s ends. The middle beam has nine holes', move: -1, meshes: [['hub_pins', '#4a7bd1']] },
+    ]},
+  ];
+  const GROUPS = { hub_frame: HUB_GROUPS, plate_frame: FRAME_GROUPS, bin_bay: BAY_GROUPS, bin_long: LONG_GROUPS, bin_addon: ADDON_GROUPS }[VIEW.variant] || BIN_GROUPS;
+  if (VIEW.variant === 'hub_frame') document.getElementById('zero').textContent = '0 on the frame\'s underside; the hub\'s sheet lies at 7.6';
   if (VIEW.variant === 'plate_frame') document.getElementById('zero').textContent = '0 on the faceplate\'s top; the panels sit at 20';
   // keep only the parts this version has
   GROUPS.forEach(g => { g.items = g.items.filter(it => it.meshes.every(([m]) => MESHES[m])); });
