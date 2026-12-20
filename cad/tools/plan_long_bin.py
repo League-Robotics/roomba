@@ -58,7 +58,7 @@ a.set(xlim=(-165, 165), ylim=(-172, 58), title='From above, front of the robot u
 b = fig.add_subplot(g[1, :])
 cut(b, scan, 'x', 84, GREY, 1.4, 2.8), cut(b, bin_, 'x', 84, BLUE, 1.8), cut(b, plate, 'x', 84, '#d63b2f', 1.2)
 b.annotate('plate, flat on the floor', (-60, -25), (-60, 8), color='#d63b2f', ha='center', arrowprops=dict(arrowstyle='->', color='#d63b2f'))
-b.annotate('post, 4 mm', (-50.1, -12), (-10, 14), ha='center', arrowprops=dict(arrowstyle='->'))
+b.annotate('corner post, 4 mm', (21.9, -12), (-10, 14), ha='center', arrowprops=dict(arrowstyle='->'))
 b.annotate('back wall steeper below the lip', (-128, -24), (-140, 20), ha='center', arrowprops=dict(arrowstyle='->'))
 b.set(xlim=(-172, 60), ylim=(-36, 46), title='From the side, cut through the right-hand row of posts (84 right of centre)')
 for k, x, t in ((0, -86, 'Left pocket and tab, enlarged (cut at x = -86)'), (1, 78, 'Right pocket and tab (cut at x = 78)')):

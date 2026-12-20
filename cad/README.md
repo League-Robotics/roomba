@@ -108,7 +108,7 @@ scan; a toe 1.1 high at the bottom edge goes 1.7 further (`toe_y`) to close the
 gap seen from below, and stays below the chassis. The pockets moved 2.8 with
 the wall. So the scan's front wall is taken as 2.8 too far back (`bay_fix`).
 
-## Long bin (second draft, not printed)
+## Long bin (third draft; the second was printed 2026-12-18)
 
 ![Plan, side view and the two pockets](bin_long_plan.png)
 
@@ -119,7 +119,9 @@ back wall their rear corners would be 9 mm inside it, so below the lip the long
 bin's back wall is steeper (Eric: "change the slope"): the floor's rear edge is
 at radius 155 instead of 143.55 (`long_floor_r`, our pick), which leaves 1.4
 at the corners and 1.35 to the tab pockets. The short bins keep iRobot's wall.
-Twelve posts, six per plate (corners and the middle of the long sides), Ø4
+Twelve posts, six per plate: the corners, and at mid-length one hole in from
+each long edge. The edge hole there is a sideways one and takes no post (Eric,
+2026-12-18, found on the first print, which had them on the edge). Ø4
 instead of 4.5 so plates go on more easily (Eric, 2026-12-18). No rib: the
 plates lie where it was.
 

@@ -163,10 +163,32 @@ while True:
                     time.sleep(2)
                 print("load off confirmed:", off, flush=True)
             say(f"Battery test: pack is critically low at {v:.1f} volts after {hms(ran)} at 2 amps. "
-                + ("The load is switched off." if off else "I could not switch the load off. Turn off the load now."),
+                + ("The main load is switched off. Unplug the mini load now." if off else "I could not switch the load off. Turn off the load now."),
                 "alert", urgent=True)
             print(f"RESULT: cutoff {a.cutoff} V reached after {ran:.0f}s under load ({el:.0f}s total), pack {v:.3f} V",
                   flush=True)
+            # keep watching: other loads may still be draining the pack
+            last_v, last_t, calm = v, time.time(), 0
+            while calm < 10:
+                time.sleep(a.interval)
+                try:
+                    v = float(ask(dmm, "MEAS?"))
+                except Exception:
+                    continue
+                log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')},{time.time() - t0:.0f},{v:.4f},nan,nan\n")
+                log.flush()
+                if v < 2.0:
+                    print("pack disconnected; watch ended", flush=True)
+                    sys.exit(0)
+                if time.time() - last_t >= 60:
+                    if v < last_v - 0.02 or v < a.cutoff:
+                        calm = 0
+                        say(f"Battery test: the pack is still draining. It is at {v:.1f} volts. "
+                            "Unplug the mini load now.", "alert", urgent=True)
+                    else:
+                        calm += 1
+                    last_v, last_t = v, time.time()
+            print(f"pack steady at {v:.2f} V; watch ended", flush=True)
             sys.exit(0)
         elif th == a.warn:
             say(f"Battery test: pack is getting low, {v:.1f} volts, after {hms(el)}. Cutoff is {a.cutoff:g} volts.", "notice")

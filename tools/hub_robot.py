@@ -12,12 +12,16 @@ Charging comes first: with the battery at HUNGRY % it goes to its dock by itself
 has claimed it, and refuses goto until it is back to FED %.
 Driving is done by ceiling_drive.py, dock.py and undock.py as child programs. Ending one closes the drive
 server's input, which stops the wheels, so neither this program nor the broker is needed for the robot to stop.
+In a bind that only a person can get it out of (it can't see the ceiling, it is asleep, a drive failed, it can't
+get to its dock to charge) it says so in the shop through the announcer (http://announcer.home/llms.txt).
 """
 import heapq, json, math, os, re, signal, subprocess, sys, threading, time, urllib.request
 import ceiling_drive as drive, dock
 
 HERE, NAME = os.path.dirname(os.path.abspath(__file__)), "minotaur"
 EYES, HUB_MAP = "http://localhost:8080", "http://robots.home/api/map"
+ANNOUNCER = "http://announcer.home/api/announce"
+LENS_OUT = 120                                 # s without an answer from the HuskyLens before it says so in the shop
 INFO = {"type": "Roomba, ceiling camera", "ip": "192.168.4.108", "web": "http://minotaur.home:8080", "radius_m": 0.17,
         "wears": ["36h11-3", "36h11-70"], "accepts": ["stop", "goto", "dock"], "cameras": {"ceiling (wakes it)": "http://minotaur.home:8080/frame.jpg"}}
 SIGMA = 0.15                                   # m: single tags still differ from the hub's by up to 20 cm
@@ -28,6 +32,7 @@ HUNGRY, FED = 35, 60                           # %: at HUNGRY it goes to charge 
 APART = 0.35                                   # m kept between this robot's edge and another's
 
 class Refused(Exception): pass
+class Bind(Refused): pass                      # refused for something a person in the shop must put right
 
 def blocked_by(p, others):
     """Name of the robot this place is too near to, if any. others: {name: (x, y, radius)}"""
@@ -78,7 +83,7 @@ class Robot:
         self.c, self.lock, self.job, self.proc, self.why = client, threading.Lock(), None, None, None
         self.boxes = []; self.map = drive.MODEL; self.fresh_map(); self.others, self.handled = {}, {}
         self.claim = {}; self.frames = {"shop": (0.0, 0.0, 0.0)}; self.state = {}; self.pose_t = self.walls_t = 0.0; self.said = {}
-        self.hungry = False; self.feed_after = 0.0; self.note = ""
+        self.hungry = False; self.feed_after = 0.0; self.note = ""; self.asked = {}; self.lens_out = None
 
     def fresh_map(self):
         """The hub's map of the benches, kept for the driving programs too. Without the hub: the last one it gave, else the installed one."""
@@ -103,6 +108,26 @@ class Robot:
         if rc.is_failure: return
         self.said = {}; self.say("status", {"online": True}); self.say("info", INFO)
         c.subscribe([(f"garage/robots/{NAME}/cmd", 1), (f"garage/robots/{NAME}/status", 1), ("garage/robots/+/pose", 0), ("garage/robots/+/info", 0), ("garage/map/info", 0), (f"garage/map/claims/{NAME}", 1)])
+
+    def help(self, key, text, again=20):
+        """Say in the shop what a person must put right. The same trouble is not said twice within `again` seconds."""
+        now = time.time(); was = self.asked.get(key)
+        if was and now - was["t"] < again: return
+        a = self.asked[key] = {"t": now, "id": None}; print("announcing:", text, flush=True)
+        def post():
+            try:
+                q = urllib.request.Request(ANNOUNCER, json.dumps({"from": NAME, "text": text[:300], "chime": "notice"}).encode(), {"Content-Type": "application/json"})
+                a["id"] = json.load(urllib.request.urlopen(q, timeout=10)).get("id")
+            except Exception as e: print("announcer:", repr(e), flush=True); a["t"] = now - again + 60      # not heard: may be said again in a minute
+        threading.Thread(target=post, daemon=True).start()
+    def settled(self, *keys):
+        """That trouble is over: take back what nobody has heard yet."""
+        for a in [self.asked.pop(k) for k in keys if k in self.asked]:
+            if not a["id"]: continue
+            def take(i=a["id"]):
+                try: urllib.request.urlopen(urllib.request.Request(f"{ANNOUNCER}/{i}", method="DELETE"), timeout=10).read()
+                except Exception: pass                             # played already, or the announcer is away
+            threading.Thread(target=take, daemon=True).start()
 
     # ── listening ──
     def message(self, _c, _u, m):
@@ -179,9 +204,13 @@ class Robot:
             s = self.eyes(""); p = s.get("pose")
             if p and s["now"] - p["t"] < 2: break
             time.sleep(0.5)
-        else: raise Refused(self.why or "no ceiling tag in view: I don't know where I am")
-        r = s["robot"]; b = r.get("battery") or {}
-        if r.get("state") == "asleep": raise Refused("asleep: press Clean")
+        else:
+            if self.why: raise Refused(self.why)
+            if (s.get("husky") or {}).get("ok") is False: raise Bind("my HuskyLens is not answering, so I don't know where I am: its power bank may be flat")
+            raise Bind("no ceiling tag in view: I don't know where I am")
+        r = s["robot"]; b = r.get("battery") or {}; self.settled("blind")
+        if r.get("state") == "asleep": raise Bind("asleep: press Clean")
+        self.settled("asleep")
         if b.get("percent") is None: raise Refused("battery level not known yet")
         if b["percent"] < least: raise Refused(f"battery at {b['percent']}%")
         return (p["x"], p["y"]), bool(b.get("on_charger"))
@@ -200,6 +229,7 @@ class Robot:
         return self.child("ceiling_drive.py", "--host", "localhost", "--speed", "110", "--min-battery", str(least), "--out", os.environ.get("STATE_DIRECTORY", "/tmp"),
                           *extra, "--", *(f"{x:.3f},{y:.3f}" for x, y in way))
     def work(self, i, do, goal):
+        own = i.startswith(f"{NAME}-charge-"); what = "go where it was sent" if do == "goto" else "dock"      # own: its own trip to charge, nobody waits for the reply
         try:
             if do == "goto": self.reply(i, "done", self.drive_to(i, goal[:2], drive.MIN_BATTERY, goal[2]))
             else:
@@ -208,8 +238,14 @@ class Robot:
                 if math.dist(self.ready(8)[0], front) > 0.10: self.drive_to(i, front, 8)
                 else: self.reply(i, "accepted", "in front of the dock already")
                 self.reply(i, "done", self.child("dock.py"))
-        except Refused as e: self.reply(i, "refused", str(e))
-        except Exception as e: self.reply(i, "failed", str(e) or repr(e))
+        except Refused as e:
+            self.reply(i, "refused", str(e))
+            if own: self.help("charge", f"Minotaur's battery is low and it can't go to its dock: {e}. Please put it on the dock.", 1800)
+            elif isinstance(e, Bind): self.help("asleep" if "asleep" in str(e) else "blind", f"Minotaur can't {what}: {e}.")
+        except Exception as e:
+            stopped = self.why; self.reply(i, "failed", str(e) or repr(e))
+            if own: self.help("charge", f"Minotaur's battery is low and it didn't reach its dock: {e}. Please put it on the dock.", 1800)
+            elif not stopped: self.help("failed", f"Minotaur could not {what}: {str(e) or repr(e)}.")       # told to stop is no bind
         finally:
             with self.lock: self.job = self.proc = self.why = None
 
@@ -234,6 +270,11 @@ class Robot:
     def poll(self):
         s = self.eyes(); r = s["robot"]; b = r.get("battery") or {}; now = time.time(); p = s.get("last_pose"); job = self.job
         self.feed(r, b, p); job = self.job
+        if b.get("on_charger"): self.settled("charge")
+        if (s.get("husky") or {}).get("ok") is False:              # the lens is its only way to know where it is
+            self.lens_out = self.lens_out or now
+            if now - self.lens_out > LENS_OUT: self.help("lens", "Minotaur's HuskyLens has stopped answering, so it can't tell where it is and won't drive. Its power bank may be flat.", 1e9)
+        else: self.lens_out = None; self.settled("lens")
         fresh = r.get("moving_t") and now - r["moving_t"] < 5
         doing = {"goto": "driving", "dock": "docking"}.get(job) or ("asleep" if r["state"] == "asleep" else "charging" if b.get("on_charger") else
                  "driving" if r["state"] == "driving" and (r.get("moving") or not fresh) else "idle")

@@ -15,7 +15,7 @@ reads 25h9 tags. It sends no pictures over its serial cable, only each tag's
 printed number and box, so the page draws those. 115200 baud; its AprilTag app
 must be running (Settings, Autostart on the lens).
 """
-import collections, fcntl, json, math, os, struct, subprocess, threading, time
+import collections, fcntl, json, math, os, struct, subprocess, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import cv2, numpy as np, serial
 import ceiling
@@ -39,6 +39,28 @@ walls = json.load(open(WALLS))["tags"] if os.path.exists(WALLS) else {}
 wall_log = collections.deque(maxlen=4000)      # every wall tag sighting made while a ceiling tag gave the position
 husky_log = collections.deque(maxlen=2000)      # every HuskyLens reply that had a box
 seen = {}                                   # ceiling tag id -> last time seen
+front = json.load(open(ceiling.FRONT)) if os.path.exists(ceiling.FRONT) else None      # the forward camera's place on the robot
+HUB_MAP = "http://robots.home/api/map"
+hub_walls = {}                              # the Robot Hub's wall tags: id -> [x, y, z, nx, ny], shop frame
+
+def hub_loop():
+    """The wall tags as the hub has them, for placing the robot when no ceiling tag is in view. Kept for a start without the hub."""
+    keep = os.path.join(os.environ.get("STATE_DIRECTORY", "/tmp"), "hub_wall_tags.json")
+    try: hub_walls.update(json.load(open(keep)))
+    except (OSError, ValueError): pass
+    while True:
+        try:
+            got = {}
+            for k in json.load(urllib.request.urlopen(HUB_MAP, timeout=5))["tags"]:
+                kind, _, i = k["tag"].partition("-"); n = k.get("normal")
+                if kind != "25h9" or i in model["tags"] or not n or abs(n[2]) > 0.3 or k.get("z") is None or k.get("disputed") or k.get("mobile") or k.get("frame") != "shop": continue
+                d = math.hypot(n[0], n[1]); got[i] = [k["x"], k["y"], k["z"], n[0] / d, n[1] / d]
+            if got:
+                hub_walls.clear(); hub_walls.update(got)
+                with open(keep + ".new", "w") as f: json.dump(got, f)
+                os.replace(keep + ".new", keep)
+        except Exception as e: print("no wall tags from the hub:", repr(e), flush=True)
+        time.sleep(300)
 
 def wanted():
     """The camera runs only while someone is asking for it, or the robot is being driven: it drains the robot's battery."""
@@ -92,18 +114,22 @@ def tag_loop():
                                      "facing_deg": round(math.degrees(ceiling.wrap(a + v[1])), 1), "range": round(float(np.linalg.norm(u)), 2),
                                      "robot": [round(k, 3) for k in r[:3]],
                                      "tags": sorted(k for k in found if str(k) in model["tags"])})      # what placed the robot
-            if not r and (w := ceiling.wall_pose(found, walls, model, mount)): r = w; source = f"wall {w[4]}"
+            used = [i for i in found if str(i) in model["tags"]]
+            # No ceiling tag: the mapped wall tags in front say where it is
+            if not r and front and (w := ceiling.front_pose(found, dict(hub_walls), model, front)): r = w; source = "wall"; used = w[4]
         except Exception as e:
             state["camera"] = {"ok": False, "error": repr(e)}; continue
         now = time.time(); rate += 0.2 * (1 / max(now - last, 1e-3) - rate); last = now
         for i in found: seen[i] = t
         k = WIDTH / ceiling.W
-        pose = r and {"t": t, "x": round(r[0], 4), "y": round(r[1], 4), "th": round(r[2], 4), "fit_m": round(r[3], 4), "source": source, "tags": sorted(i for i in found if str(i) in model["tags"] or str(i) in walls)}
+        pose = r and {"t": t, "x": round(r[0], 4), "y": round(r[1], 4), "th": round(r[2], 4), "fit_m": round(r[3], 4), "source": source, "tags": sorted(used)}
         with lock:
             if frame["jpg"] is None: continue        # the camera went to rest meanwhile
             state["camera"] = {"ok": True, "t": t, "n": n, "rate_hz": round(rate, 1), "width": WIDTH, "height": HEIGHT,
                                "tags": {str(i): (q * k).round(1).tolist() for i, q in found.items()}}
-            if UP_IS_HUSKY: continue
+            if UP_IS_HUSKY:                                 # the lens above comes first; without a ceiling tag, the wall tags
+                if pose and source == "wall" and (state["pose"] or {}).get("source") != "husky": state["pose"] = state["last_pose"] = pose
+                continue
             old = state["pose"]; state["pose"] = pose
             # "driving" only says a drive session has the serial port; this says whether it moves, and when that was seen
             if pose and old and t > old["t"]: state["robot"].update(moving=math.hypot(pose["x"] - old["x"], pose["y"] - old["y"]) > 0.03 * (t - old["t"]) + 0.01
@@ -155,7 +181,8 @@ def husky_loop():
                     if UP_IS_HUSKY:
                         with lock:
                             old = state["pose"]; fresh = pose if pose and pose["tags"] else None
-                            state["pose"] = fresh and {**fresh, "source": "husky"}
+                            if fresh: state["pose"] = {**fresh, "source": "husky"}
+                            elif old and (old.get("source") == "husky" or time.time() - old["t"] > 2): state["pose"] = None     # a wall-tag position stands while it is new
                             if fresh:
                                 state["last_pose"] = state["pose"]
                                 if old and fresh["t"] > old["t"]:
@@ -166,7 +193,7 @@ def husky_loop():
                     time.sleep(0.1)
         except Exception as e:
             state["husky"] = {"ok": False, "error": str(e), "boxes": []}
-            if UP_IS_HUSKY: state["pose"] = None
+            if UP_IS_HUSKY and (state["pose"] or {}).get("source") != "wall": state["pose"] = None
             time.sleep(2)
 
 def button_loop():
@@ -247,5 +274,5 @@ class Page(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError): pass
 
 if __name__ == "__main__":
-    for f in (camera_loop, tag_loop, husky_loop, button_loop): threading.Thread(target=f, daemon=True).start()
+    for f in (camera_loop, tag_loop, husky_loop, button_loop, hub_loop): threading.Thread(target=f, daemon=True).start()
     s = ThreadingHTTPServer(("", PORT), Page); s.daemon_threads = True; s.serve_forever()

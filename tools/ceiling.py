@@ -156,6 +156,35 @@ def wall_pose(found, walls, m, mount):
     th = wrap(a - mount["yaw"]); X, Y = x - c * t[0] + s * t[1], y - s * t[0] - c * t[1]; c, s = math.cos(th), math.sin(th)
     return X - c * mount["x"] + s * mount["y"], Y - s * mount["x"] - c * mount["y"], th, 0.0, i
 
+FRONT = os.path.join(HERE, "front_mount.json")      # the forward camera: where it sits on the robot, how high, how far tilted up
+FRONT_SIDE = 60     # px: a smaller tag (further than about 2.5 m) says too little about where the camera is
+def front_pose(found, tags, m, mount):
+    """Robot (x, y, th, fit m, [ids]) from the mapped wall tags the forward camera sees, or None.
+    tags: {id: [x, y, z, nx, ny]}, centre and the way it faces. All of them go into one fit; it must put the
+    camera at its own height and tilt, which also tells the two answers of a single flat tag apart."""
+    f, cx, cy, k1, k2 = m["lens"][:5]; s = m.get("wall_side", m["side"]) / 2; obj, img, ids = [], [], []
+    for i, q in found.items():
+        if str(i) not in tags: continue
+        q = np.asarray(q, float); c = q.mean(0)
+        if np.mean([np.linalg.norm(q[j] - q[j - 1]) for j in range(4)]) < FRONT_SIDE: continue
+        x, y, z, nx, ny = tags[str(i)]; o = np.array([x, y, z]); u = np.array([0, 0, 1.0]); r = np.cross(u, [nx, ny, 0])
+        obj += [o - s * r + s * u, o + s * r + s * u, o + s * r - s * u, o - s * r - s * u]        # top left, then clockwise, seen from in front
+        img += list(np.roll(q, -min(range(4), key=lambda j: q[j].sum() - c.sum()), 0)); ids.append(i)   # tags hang any way up: start at the top left of the picture
+    if not ids: return None
+    obj, img = np.array(obj), np.array(img); K = np.array([[f, 0, cx], [0, f, cy], [0, 0, 1.0]]); D = np.array([k1, k2, 0, 0, 0.0])
+    if len(ids) == 1: n, R, T, _ = cv2.solvePnPGeneric(obj, img, K, D, flags=cv2.SOLVEPNP_IPPE)
+    else: ok, r1, t1 = cv2.solvePnP(obj, img, K, D); n, R, T = int(ok), [r1], [t1]
+    good = []
+    for r, t in zip(R[:n], T[:n]):
+        M = cv2.Rodrigues(r)[0]; C = (-M.T @ t).ravel(); fwd = M.T @ [0, 0, 1.0]; down = M.T @ [0, 1.0, 0]
+        px = float(np.sqrt(((cv2.projectPoints(obj, r, t, K, D)[0].reshape(-1, 2) - img) ** 2).sum(1).mean()))
+        if px > 5 or abs(C[2] - mount["up"]) > 0.08 or abs(math.degrees(math.asin(max(-1, min(1, fwd[2])))) - mount["pitch_deg"]) > 6 or down[2] > -0.9: continue
+        good.append((px, C, fwd))
+    if len(good) != 1: return None
+    px, C, fwd = good[0]; th = wrap(math.atan2(fwd[1], fwd[0]) - mount["yaw"]); c, s = math.cos(th), math.sin(th)
+    far = float(np.linalg.norm(obj.mean(0) - C))
+    return C[0] - c * mount["x"] + s * mount["y"], C[1] - s * mount["x"] - c * mount["y"], th, px * far / f, ids
+
 def robot_pose(found, model=None, mount=None):
     """(x, y, th, rms m) of the robot's centre of rotation from corners()' result, or None."""
     p = fit_pose(found, model or json.load(open(MODEL))); m = mount or json.load(open(MOUNT))

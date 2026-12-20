@@ -150,13 +150,18 @@ module lego_plate() difference() {
         translate([lego_hole(i, j).x, lego_hole(i, j).y, z_floor - 1]) cylinder(h = 10, d = 4.8, $fn = 24);
 }
 
-// Long bin: the plates meet on the centre line. Six posts each: the corners and the
-// middle of the long sides (Eric, 2026-12-18), to make floor and plates one stiff piece
+// Long bin: the plates meet on the centre line. Six posts each: the corners and
+// mid-length (Eric, 2026-12-18), to make floor and plates one stiff piece
 long_lego_size = long_lego_n * lego_pitch;
 function long_lego_x0(k) = (k - long_lego_count / 2) * long_lego_size.x;
 function long_lego_hole(k, i, j) = [long_lego_x0(k) + lego_pitch * (i + 0.5), long_lego_y0 + lego_pitch * (j + 0.5)];
-long_lego_holes = [for (k = [0:long_lego_count - 1], i = [0, long_lego_n.x - 1], j = [0, (long_lego_n.y - 1) / 2, long_lego_n.y - 1])
-                   long_lego_hole(k, i, j)];
+// The plate's edge holes alternate, upright then sideways: the one in the middle of the long
+// side is sideways and takes no post (Eric, 2026-12-18, from the first print). So the middle
+// posts are one hole in from the edge (our pick of his three: up one, down one, in one)
+long_lego_mid = (long_lego_n.y - 1) / 2;
+long_lego_holes = concat(
+    [for (k = [0:long_lego_count - 1], i = [0, long_lego_n.x - 1], j = [0, long_lego_n.y - 1]) long_lego_hole(k, i, j)],
+    [for (k = [0:long_lego_count - 1], i = [1, long_lego_n.x - 2]) long_lego_hole(k, i, long_lego_mid)]);
 long_lego_z = z_floor + long_lego_lift;
 
 module long_rivet_post(p) translate([p.x, p.y, z_floor - 1]) {

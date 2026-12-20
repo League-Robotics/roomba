@@ -173,11 +173,11 @@ def main():
         side = {1: 1, 2: -1}.get(bits, 1 if free(1) > free(-1) else -1)
         move(0, side * 0.6, turn=math.radians(45)); move(80, 0, dist=0.15, stop_on_bump=True)
     def look():
-        """Stand still, then turn in steps, until a tag is seen."""
+        """Stand still, then turn in steps, until a tag is seen: one on the ceiling, or a wall tag in front (roomba-eyes places it from either)."""
         print(f"  no tag for {od.since:.1f} m: looking around", flush=True)
         for k in range(9):
             n = od.fixes; t0 = time.time()
-            while time.time() - t0 < 1.6:
+            while time.time() - t0 < 2.6:                   # the forward camera gives under two pictures a second
                 bot.drive(0, 0); check(); time.sleep(0.05)
                 if od.fixes > n: print(f"    found {od.tags}", flush=True); return
             move(0, 0.6, turn=math.radians(40))
