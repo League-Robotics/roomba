@@ -85,11 +85,45 @@ Record the results in the table below.
 | Roomba RXD (from Pi TX) | 8 / GPIO14 (expected) | |
 | Roomba TXD (to Pi RX) | 10 / GPIO15 (expected) | |
 | BRC | ? | |
-| Buffer enable(s) | ? | |
+| Buffer enable(s) | ? | Not found. No free GPIO other than GPIO22-24 (the header inputs) is loaded by the board. |
 | 5 V from buck | 2, 4 (expected) | |
-| P1 | ? | |
-| P2 | ? | |
-| P3 | ? | |
+| P1, P2, P3 | P1 = GPIO22 (header pin 15), P2 = GPIO23 (pin 16), P3 = GPIO24 (pin 18) | Three identical headers; on the board P2 is left, P1 middle, P3 right. Pins 1, 2, 3, 5, 7: ground (meter, spare board). Pin 6: 3.3 V, pin 8: 5 V (analyzer, approximate: no ground lead at the time). Pin 4: input to the Pi. With all three pin 4s tied to pin 6, GPIO22, 23 and 24 all went from low to high (2026-12-20). Driving the GPIOs high does not move pin 4, so it works as an input only. Header-to-GPIO order found by unplugging the pin 4 links one at a time, P1 then P2 then P3: GPIO22, 23, 24 dropped in that order. |
+
+### Read from a photo of the silkscreen (2026-12-20)
+
+Photo: `Ifcard-20261220-093606.jpg` in the Roomba project on photos.home.
+
+- **H holes.** A row of plated holes beside the 40-pin socket breaks out unused Pi pins. The number after H is the Pi header pin:
+  H3 = GPIO2, H5 = GPIO3, H7 = GPIO4, H8 = GPIO14 (TXD), H10 = GPIO15 (RXD), H19 = GPIO10, H21 = GPIO9, H23 = GPIO11, H26 = GPIO7,
+  H27 = GPIO0, H29 = GPIO5, H31 = GPIO6, H33 = GPIO13, H35 = GPIO19, H37 = GPIO26, H38 = GPIO20, H40 = GPIO21.
+  More may be hidden under the cable. GND3 and GND4 are at the two ends of the row.
+- **Pins 11, 12 and 13 (GPIO17, 18, 27)** have traces that run into the board beside those of 15, 16 and 18. Destination unknown;
+  one could be BRC. Don't use them for anything else until traced.
+- **Header inputs.** R1-R3 are 1k and R4, R5 are 2k, which looks like a 1k/2k divider on each pin 4 (5 V in gives 3.3 V at the GPIO).
+  Not confirmed: with a plain divider, driving the GPIO high should have moved pin 4, and it did not in the 2026-12-20 test.
+- A 1k and a 2k also sit next to J1 (the robot cable), probably the same divider on the robot's TXD.
+
+### Hat pin map (from photos, 2026-12-20; not yet checked by Eric)
+
+A 5x7 cm perf board (0.1 inch grid, 24 columns by 18 rows) sits on top of the interface board on female headers.
+Photos: `Ifcard-hat-20261220-114245.jpg` and `-114300.jpg`. Seen from above with the column letters upright, row 1 is the
+row nearest the letters. Column 24 is printed "D" (a second D); it is called X here.
+
+| Row 16 column | D | E | F | G | H | I | J | K | L | M | R | S | T | U |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| H hole (Pi header pin) | 37 | 35 | 33 | 31 | 29 | 27 | 26 | 23 | 21 | 19 | 10 | 7 | 5 | 3 |
+| GPIO | 26 | 19 | 13 | 6 | 5 | 0 | 7 | 11 | 9 | 10 | 15 (RXD) | 4 | 3 | 2 |
+
+C16 is H40 (GPIO21), with no pin fitted. N16 to Q16 have no H hole under them.
+
+| | Column | Row 1 | Row 2 | Row 3 | Row 4 |
+|---|---|---|---|---|---|
+| P3 | F | pin 2, ground | pin 4, GPIO24 | pin 6, 3.3 V | pin 8, 5 V |
+| P1 | L | pin 2, ground | pin 4, GPIO22 | pin 6, 3.3 V | pin 8, 5 V |
+| P2 | S | pin 2, ground | pin 4, GPIO23 | pin 6, 3.3 V | pin 8, 5 V |
+
+The odd pins (1, 3, 5, 7: ground) are one column to the left (E, K, R), with nothing fitted. Pin 2 is put at row 1 because the
+traces from R1 and R3, which go to pin 4, point at row 2. Check that with a meter before applying power.
 
 ## Pi software setup
 

@@ -1,0 +1,17 @@
+load: Rexecu success OFF CC
+robot idle: {'mode': 2, 'batt_mv': 15335, 'batt_ma': -398, 'brush_ma': 3, 'overcur': 0, 'bumps': 0} load V,A: 0.00 0.000
+set_a,load_a,load_v,batt_v,batt_ma,brush_ma,overcur,mode
+0.00,0.000,15.46,15.28,-484,3,0,2
+0.05,0.053,15.38,15.25,-539,67,0,2
+0.15,0.153,15.21,15.20,-656,179,0,2
+0.25,0.259,15.03,15.14,-766,302,0,2
+0.35,0.359,14.87,15.08,-875,408,0,2
+0.45,0.451,14.72,15.03,-984,491,0,2
+0.55,0.542,14.56,15.00,-1094,586,0,2
+0.65,0.625,14.42,14.95,-1172,661,0,2
+0.75,0.710,14.26,14.89,-1258,751,0,2
+0.77,0.729,14.22,14.86,-1273,795,0,2
+0.79,0.000,0.00,15.14,-523,115,4,2
+# load current not held: output limited or switched off
+# after load off: load 15.36 V, robot {'mode': 2, 'batt_mv': 15168, 'batt_ma': -516, 'brush_ma': 6, 'overcur': 0, 'bumps': 0}
+load off: Rexecu success restore: Rexecu success R2.00 OFF

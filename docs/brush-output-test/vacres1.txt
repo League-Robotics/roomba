@@ -1,0 +1,13 @@
+load: Rexecu success OFF CC
+robot idle: {'mode': 2, 'batt_mv': 15196, 'batt_ma': -391, 'brush_ma': 3, 'overcur': 0, 'bumps': 0} load V,A: 1.12 0.000
+mode: Rexecu success CR
+ohm_set,ohm_back,load_v,load_a,batt_v,batt_ma,overcur,off_v
+5000.0,R1800.0,14.04,0.005,15.14,-469,0,15.28
+2000.0,R2000.0,14.08,0.004,15.14,-484,0,15.28
+1000.0,R1000.0,0.00,0.000,15.14,-461,0,15.28
+500.0,R500.00,0.00,0.015,15.11,-453,0,15.27
+200.0,R200.00,0.00,0.015,15.11,-477,0,15.27
+100.0,R100.00,0.00,0.000,15.11,-461,0,15.26
+60.0,R60.00,0.00,0.015,15.11,-469,0,15.26
+40.0,R40.00,0.00,0.029,15.11,-453,0,15.26
+load off: Rexecu success Rexecu success CC restore: Rexecu success R2.00 OFF
