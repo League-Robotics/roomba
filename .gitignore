@@ -30,3 +30,7 @@ ceiling_run/
 
 # Viewer pieces, rebuilt by cad/viewer-src/build.sh
 cad/viewer-src/stl/
+
+# The bin bay scan as it came off the scanner: 119 MB, over GitHub's file limit.
+# The 900k-triangle copy beside it is the one in the repo
+cad/scans/create2_bin_bay_clean_20261216_mm.stl

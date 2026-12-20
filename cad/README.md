@@ -67,7 +67,7 @@ Eric's scan of the robot's underside (2026-12-16), cleaning head out, bin out.
 
 | File | What |
 |---|---|
-| `scans/create2_bin_bay_clean_20261216_mm.stl` | As scanned, 2.4 M triangles, 119 MB: over GitHub's 100 MB file limit |
+| `scans/create2_bin_bay_clean_20261216_mm_900k.stl` | The scan, in the scanner's frame, cut down from 2.4 M to 900,000 triangles (45 MB), within 0.4 mm of the original. The original is 119 MB, over GitHub's 100 MB file limit, so it is not in the repo |
 | `scans/bin_bay_robot_frame.stl` | In our robot frame, cut down to 200,000 triangles. `tools/align_bay_scan.py` makes it and prints the sizes |
 
 Ahead of our bin's front wall the old cleaning-head space is free: 51.9 to the

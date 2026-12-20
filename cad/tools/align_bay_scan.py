@@ -19,7 +19,7 @@ import trimesh
 import fast_simplification
 from scipy.optimize import least_squares
 
-raw = sys.argv[1] if len(sys.argv) > 1 else 'cad/scans/create2_bin_bay_clean_20261216_mm.stl'
+raw = sys.argv[1] if len(sys.argv) > 1 else 'cad/scans/create2_bin_bay_clean_20261216_mm_900k.stl'
 out = sys.argv[2] if len(sys.argv) > 2 else 'cad/scans/bin_bay_robot_frame.stl'
 FACES = 200_000
 # bin's rear rim, scad/bin_bottom.scad rear_outer: radius 144.22 at z = -29, then out
