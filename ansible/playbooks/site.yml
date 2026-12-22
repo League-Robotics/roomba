@@ -104,7 +104,7 @@
         state: started
         daemon_reload: true
 
-    # minotaur on the Robot Hub: reports itself, and takes stop, goto and dock (tools/hub_robot.py).
+    # minotaur on the Robot Hub: reports itself, and takes stop, goto, dock and shutdown (tools/hub_robot.py).
     - name: Folder for roomba-hub
       ansible.builtin.file:
         path: /opt/roomba-hub

@@ -171,7 +171,7 @@ the robot.
 ### Commands over the Robot Hub (2026-12-16)
 
 The `roomba-hub` service on the Pi (`tools/hub_robot.py`, installed by `site.yml`)
-publishes status, position, activity and wall tags, and takes three commands, which
+publishes status, position, activity and wall tags, and takes four commands, which
 Eric approved. Message formats: <http://robots.home/llms.txt>.
 
 | Command | Does |
@@ -179,7 +179,9 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
 | `stop` | Always obeyed, from anyone |
 | `goto` `x`, `y`, optional `heading_deg`, `frame` | Plans round the mapped obstacles and other robots, then drives. Leaves the dock first if it is on it |
 | `dock` | Goes to the front of the dock and docks |
+| `shutdown` (since 2026-12-22; not yet tried on the real robot) | Ends a drive, then turns the Pi off. The Roomba itself stays as it is. To start the Pi again, unplug its cable from the Roomba and plug it back in: a halted Pi 3 starts only when its power comes back. So that people in the shop can say "Hey Claude, shut down Minotaur". Test: `tools/test_hub_robot.py` |
 
+- **Refuses** `shutdown` only when claimed by someone else.
 - **Refuses** `goto` and `dock` when claimed by someone else, busy, asleep, without a ceiling
   tag in view, under 25 % battery (8 % for `dock`), or for a place outside the shop doors or too close to an obstacle.
 - **Stops by itself** if another robot's reported place comes within 25 cm of its edge. Golem cannot sense a

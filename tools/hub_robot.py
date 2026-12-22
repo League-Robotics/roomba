@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """roomba-hub: minotaur on the Robot Hub (http://robots.home/llms.txt). Runs on the Pi as a service
-(ansible/playbooks/site.yml): says where the robot is and what it does, and carries out three commands.
+(ansible/playbooks/site.yml): says where the robot is and what it does, and carries out four commands.
 
     stop                                     stops whatever it is doing
     goto  x, y [, heading_deg] [, frame]     plans a way round the mapped obstacles and drives it
     dock                                     goes to the front of the dock and docks
+    shutdown                                 stops, then turns this Pi off. Only a person can start it again: a halted Pi 3 needs its power
+                                             taken away and given back
 
-Whoever has claimed the robot on the hub (garage/map/claims/minotaur) is the only one whose goto and dock it takes;
+Whoever has claimed the robot on the hub (garage/map/claims/minotaur) is the only one whose goto, dock and shutdown it takes;
 stop is always obeyed. Each command is answered on garage/robots/minotaur/reply: accepted, then done or failed; or refused.
 Charging comes first: with the battery at HUNGRY % it goes to its dock by itself as soon as it is idle, whoever
 has claimed it, and refuses goto until it is back to FED %.
@@ -23,12 +25,13 @@ EYES, HUB_MAP = "http://localhost:8080", "http://robots.home/api/map"
 ANNOUNCER = "http://announcer.home/api/announce"
 LENS_OUT = 120                                 # s without an answer from the HuskyLens before it says so in the shop
 INFO = {"type": "Roomba, ceiling camera", "ip": "192.168.4.108", "web": "http://minotaur.home:8080", "radius_m": 0.17,
-        "wears": ["36h11-3", "36h11-70"], "accepts": ["stop", "goto", "dock"], "cameras": {"ceiling (wakes it)": "http://minotaur.home:8080/frame.jpg"}}
+        "wears": ["36h11-3", "36h11-70"], "accepts": ["stop", "goto", "dock", "shutdown"], "cameras": {"ceiling (wakes it)": "http://minotaur.home:8080/frame.jpg"}}
 SIGMA = 0.15                                   # m: single tags still differ from the hub's by up to 20 cm
 INSIDE = (-3.55, 2.15, -2.95, 2.70)            # x, y limits for the robot's centre: not out of either door (a step at the south one)
 STEP, CLEAR, ROOMY = 0.05, 0.13, 0.30          # grid, least clearance, clearance beyond which more is no better (m)
 DOCK_FRONT = 0.71                              # m in front of the docked robot: where dock.py starts from
 HUNGRY, FED = 35, 60                           # %: at HUNGRY it goes to charge by itself, and takes no goto until it is back to FED
+POWER_OFF = ["systemctl", "poweroff"]         # this service runs as root
 APART = 0.35                                   # m kept between this robot's edge and another's
 
 class Refused(Exception): pass
@@ -83,7 +86,7 @@ class Robot:
         self.c, self.lock, self.job, self.proc, self.why = client, threading.Lock(), None, None, None
         self.boxes = []; self.map = drive.MODEL; self.fresh_map(); self.others, self.handled = {}, {}
         self.claim = {}; self.frames = {"shop": (0.0, 0.0, 0.0)}; self.state = {}; self.pose_t = self.walls_t = 0.0; self.said = {}
-        self.hungry = False; self.feed_after = 0.0; self.note = ""; self.asked = {}; self.lens_out = None
+        self.hungry = False; self.feed_after = 0.0; self.note = ""; self.asked = {}; self.lens_out = None; self.leaving = False
 
     def fresh_map(self):
         """The hub's map of the benches, kept for the driving programs too. Without the hub: the last one it gave, else the installed one."""
@@ -159,6 +162,9 @@ class Robot:
             k = self.claim; left = k.get("until", 0) - now
             if left > 0 and d.get("sender") != k.get("who") and d.get("override") is not True:
                 raise Refused(f"claimed by {k.get('who')} for another {left / 60:.0f} min: {k.get('why')}")
+            if self.leaving: raise Refused("turning off")
+            if do == "shutdown":
+                self.leaving = True; threading.Thread(target=self.power_off, args=(i,), daemon=True).start(); return
             goal = self.goal(d) if do == "goto" else None
             if goal and self.hungry and d.get("override") is not True: raise Refused(f"charging comes first: no goto until the battery is at {FED}%")
             with self.lock:
@@ -258,13 +264,21 @@ class Robot:
         if not self.hungry or b.get("on_charger"): self.note = f"charging first, to {FED}%" if self.hungry else ""; return
         self.note = "battery low: needs to charge"
         # "driving" without a job: somebody's own program has the wheels. On a bench the ceiling is nearer and the fit poor: stay put.
-        if self.job or now < self.feed_after or r.get("state") != "awake": return
+        if self.job or self.leaving or now < self.feed_after or r.get("state") != "awake": return
         if p and now - p["t"] < 5 and p["fit_m"] > 0.03: return
         with self.lock:
             if self.job: return
             self.job, self.why = "dock", None
         self.feed_after = now + 300                                # if it fails, not again at once
         print("battery at", pct, "%: going to charge", flush=True); threading.Thread(target=self.work, args=(f"{NAME}-charge-{int(now)}", "dock", None), daemon=True).start()
+
+    def power_off(self, i):
+        """The Pi only: the Roomba itself stays on its dock and charges. Done has nobody left to say it: minotaur goes offline."""
+        self.cancel("shutting down"); end = time.time() + 4
+        while self.job and time.time() < end: time.sleep(0.1)      # the wheels stop when the driving program ends
+        self.reply(i, "accepted", "turning off. To start it again, unplug the Pi's cable from the Roomba and plug it back in")
+        try: subprocess.run(POWER_OFF, check=True, capture_output=True, timeout=20)
+        except (OSError, subprocess.SubprocessError) as e: self.leaving = False; self.reply(i, "failed", f"could not turn off: {e}")
 
     # ── reporting ──
     def poll(self):
