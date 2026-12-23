@@ -1,0 +1,20 @@
+<h2>What each part of the circuit does</h2><ul>
+<li><b>Pi stays on through an ESP32 reset.</b> C7 and R5 hold the Pi's switch on for about 2 s (estimate) if the ESP32 restarts. When the ESP32 really means "off", it pulls the line low and the Pi switches off at once. Reflashing the ESP32 takes longer than that: fit jumper JP1 first.</li>
+<li><b>Every chip can be milled and soldered by hand.</b> Q3 with Q4 is the Pi's switch. The first drafts used a TPS22965, whose pads are 0.5 mm apart and underneath it; the finest pitch left is 0.95 mm.</li>
+<li><b>JP1 (PI ON)</b> also powers the Pi with no ESP32 firmware at all, for first tests.</li>
+<li><b>U7 replaces the old board's buffer.</b> It turns the Pi's 3.3 V into 5 V for the Roomba and lets go of the line while the Pi is off. R18/R19 bring the Roomba's 5 V down to 3.3 V.</li>
+<li><b>Q2 wakes the Roomba.</b> GPIO17 <i>high</i> pulls BRC <i>low</i>. The software has to allow for that inversion. With the Pi off, BRC is left alone.</li>
+<li><b>1k resistors in the LiDAR and HuskyLens serial lines</b> limit the current a powered side can push into an unpowered one to a few mA.</li>
+<li><b>D2</b> lets you plug USB into the ESP32 while the hat is running.</li>
+<li><b>Battery reading:</b> R1/R2 divide by 7.67, so 17 V reads 2.2 V at the ESP32. It is wired after the main switch, so nothing drains the battery when that is off.</li></ul>
+<h2>Software this needs (not written yet)</h2><ul>
+<li>Pi <code>config.txt</code>: <code>uart3</code>, <code>uart4</code>, <code>uart5</code>, <code>gpio-shutdown,gpio_pin=27</code> and <code>gpio-poweroff,gpiopin=26</code> overlays.</li>
+<li>ESP32: SHUTDOWN_REQ must be an open-drain output (pull low to ask, otherwise let go). Wait for PI_HALTED to go high, with a time limit in case the Pi has hung, then cut the power.</li></ul>
+<h2>Check before making a board</h2><ul>
+<li><b>ESP32 board.</b> Yours is a <b>C6</b> SuperMini (the back says so; the "C3" on the front is on the antenna). A C3 has fewer pins and will not fit. Pin rows are 15.24 mm (0.6") apart (Eric, 2026-12-21).</li><li><b>ESP32 battery pads (B+/B−).</b> Leave them empty: they feed a small lithium charger, not the Roomba battery.</li>
+<li><b>LiDAR cable.</b> VCC, TX, RX, GND, empty is from the datasheet drawing. Check that pin 1 on the socket meets the red wire.</li>
+<li><b>LiDAR voltage.</b> The C1 wants at least 4.8 V and the Pololu module is 5 V ±4 % (4.8 V at worst). Measure the module under load.</li>
+<li><b>Q1 pins.</b> The usual SO-8 order (source 1–3, gate 4, drain 5–8) is used; I could not open its datasheet to confirm.</li>
+<li><b>Roomba lines when this board is off.</b> The robot's serial wires still connect to it. Check that this does not upset the robot.</li>
+<li><b>Main switch.</b> On the panel, wired to J9, a 0.156" 2-pin latching Molex header (which wire goes to which pin does not matter). The switch must be rated 5 A at 24 V <i>DC</i>, not only AC. The header is Molex 26-60-4020 (KK 396), and KiCad has its footprint.</li>
+<li><b>Ground.</b> The battery and the Roomba serial cable share ground. If the XT30 ground opened, supply current would return through the thin serial ground wire, so make the XT30 joint a good one.</li></ul>

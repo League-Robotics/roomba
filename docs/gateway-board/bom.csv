@@ -1,0 +1,39 @@
+ref,value,note
+C1,100µ 35V,
+C2,100µ 35V,Right at the input of U2
+C3,100µ 35V,Right at the input of U3
+C4,100µ 35V,
+C5,100µ 35V,
+D1,1N5817,Lets you plug USB into the ESP32 with the board on
+D2,1N5822,A Pi powered by its own plug cannot feed back. Set U2 to about 5.4 V to make up for it
+F1,"mini blade fuse, 5 A",Holder for a small car fuse. Keep the fuse at the battery end too: this one cannot protect the cable
+J1,XT30 (male),Battery. The two big holes also take bare wires
+J2,"Roomba cable, XH 5 pins","To the mini-DIN: 1 Vpwr (DIN 1, 2), 2 GND (DIN 6, 7), 3 RXD (DIN 3), 4 TXD (DIN 4), 5 BRC (DIN 5)"
+J3,"Pi cable, 0.1"", 5 pins","Straight to Pi header pins 2, 4, 6, 8, 10"
+J4,"LiDAR, XH 5 pins","LiDAR, to the device"
+J5,"to the Pi, XH 5 pins","LiDAR, to the Pi side"
+J6,"HuskyLens, XH 4 pins","HuskyLens, to the device"
+J7,"to the Pi, XH 4 pins","HuskyLens, to the Pi side"
+J8,"display, 0.1"", 4 pins","Spare, for a small I2C display later"
+JP1,FORCE ON,"Jumper fitted: Pi stays on, whatever the ESP32 does"
+Q1,2N3904,Holds EN low = off
+Q2,2N3904,Turns the one below off
+Q3,2N3904,Holds EN low = off
+Q4,2N3904,Turns the one below off
+R1,100k,Keeps the Pi off until the ESP32 says so
+R2,10k,
+R3,100k,Keeps the peripherals off until the ESP32 says so
+R4,10k,
+R5,1k,
+R6,1k,
+R7,1k,The Roomba takes 3.3 V here
+R8,10k,With R9: 5 V down to 3.3 V
+R9,20k,
+R10,1k,"Wake line; firmware must drive it low or let go, never high"
+SW1,push button,"Press: Pi on, or a gentle shutdown. Set in firmware"
+U1,DROK 3 A buck module,"Set to 5 V. Feeds only the ESP32, about 0.5 W, so the DIN plug (200 mA) can carry it"
+U2,DROK 3 A buck module,the Pi
+U3,DROK 3 A buck module,the peripherals
+U4,ESP32-C6 SuperMini,"On two 10-pin sockets, rows 15.24 mm apart. Drawn mirrored so 5 V is on the left"
+W1,2 rows of 5 holes,Cut the trace between the two holes and solder a wire where you want it
+W2,2 rows of 4 holes,Cut the trace between the two holes and solder a wire where you want it

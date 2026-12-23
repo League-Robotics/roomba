@@ -1,8 +1,9 @@
-<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Minotaur Pi hat: block diagram (draft 1)</title>
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Minotaur Pi hat: block diagram (draft 2)</title>
 <style>body{font:15px sans-serif;margin:16px;color:#111;background:#fff}h1{font-size:20px;font-weight:600}
 svg text{font-family:sans-serif}.b{font-size:15px;font-weight:700}.s{font-size:12.5px}
 table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;padding:4px 10px;text-align:left;font-size:14px}th{background:#eee}</style>
-<h1>Minotaur Pi hat: block diagram, draft 1 (2026-12-20)</h1>
+<h1>Minotaur Pi hat: block diagram, draft 2 (2026-12-20)</h1>
+<p><a href="schematic.html">Schematic</a> · <a href="layout.html">Board layout</a> · <a href="stack.html">How the boards stack</a> · <a href="../viewer/pi_hat.html">3D view</a></p>
 <svg viewBox="0 0 1280 760" width="100%" style="max-width:1400px">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
 <!-- hat outline -->
@@ -13,7 +14,7 @@ table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;paddi
 <line x1="150" y1="125" x2="215" y2="125" stroke="#b33" stroke-width="4" marker-end="url(#a)"/>
 <rect x="220" y="95" width="110" height="60" rx="8" fill="#fff" stroke="#b33" stroke-width="2"/><text x="275" y="122" text-anchor="middle" class="b">XT30 in</text><text x="275" y="141" text-anchor="middle" class="s">battery</text>
 <line x1="330" y1="125" x2="365" y2="125" stroke="#b33" stroke-width="4" marker-end="url(#a)"/>
-<rect x="370" y="95" width="120" height="60" rx="8" fill="#fff" stroke="#b33" stroke-width="2"/><text x="430" y="122" text-anchor="middle" class="b">Main switch</text><text x="430" y="141" text-anchor="middle" class="s">hard off, 5 A</text>
+<rect x="370" y="95" width="120" height="60" rx="8" fill="#fff" stroke="#b33" stroke-width="2"/><text x="430" y="122" text-anchor="middle" class="b">Switch conn.</text><text x="430" y="141" text-anchor="middle" class="s">.156" Molex, to panel</text>
 <line x1="490" y1="125" x2="525" y2="125" stroke="#b33" stroke-width="4" marker-end="url(#a)"/>
 <rect x="530" y="85" width="200" height="80" rx="8" fill="#fde2e2" stroke="#b33" stroke-width="2"/><text x="630" y="113" text-anchor="middle" class="b">5 V 5.5 A buck module</text><text x="630" y="133" text-anchor="middle" class="s">Pololu D36V50F5</text><text x="630" y="151" text-anchor="middle" class="s">always on, 0.1" pins</text>
 <!-- 5V rail -->
@@ -25,7 +26,7 @@ table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;paddi
 <text x="508" y="190" class="s">battery voltage (divider)</text>
 <!-- ESP32 -->
 <rect x="440" y="220" width="260" height="110" rx="8" fill="#e6e0fb" stroke="#5a48b8" stroke-width="2"/>
-<text x="570" y="250" text-anchor="middle" class="b">ESP32-C3 mini board</text><text x="570" y="272" text-anchor="middle" class="s">power manager, always on</text>
+<text x="570" y="250" text-anchor="middle" class="b">ESP32-C6 SuperMini</text><text x="570" y="272" text-anchor="middle" class="s">power manager, always on</text>
 <text x="570" y="292" text-anchor="middle" class="s">reads battery, turns loads on and off,</text><text x="570" y="310" text-anchor="middle" class="s">asks the Pi to shut down first</text>
 <line x1="790" y1="200" x2="702" y2="250" stroke="#d40" stroke-width="2" marker-end="url(#a)"/>
 <!-- load switches -->
@@ -41,7 +42,7 @@ table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;paddi
 <path d="M702 320 L725 320 L725 430 L758 430" fill="none" stroke="#5a48b8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
 <text x="712" y="240" class="s" fill="#5a48b8">enables</text>
 <!-- outputs -->
-<rect x="1100" y="290" width="170" height="60" rx="8" fill="#fde9d6" stroke="#d40" stroke-width="2"/><text x="1185" y="315" text-anchor="middle" class="b">LiDAR connector</text><text x="1185" y="335" text-anchor="middle" class="s">JST, 5 V + UART3</text>
+<rect x="1100" y="290" width="170" height="60" rx="8" fill="#fde9d6" stroke="#d40" stroke-width="2"/><text x="1185" y="313" text-anchor="middle" class="b">RPLIDAR C1</text><text x="1185" y="332" text-anchor="middle" class="s">XH2.54-5P, 5 V + UART3</text>
 <rect x="1100" y="380" width="170" height="60" rx="8" fill="#fde9d6" stroke="#d40" stroke-width="2"/><text x="1185" y="405" text-anchor="middle" class="b">HuskyLens conn.</text><text x="1185" y="425" text-anchor="middle" class="s">4-pin, 5 V + UART5</text>
 <path d="M922 372 L1060 372 L1060 320 L1098 320" fill="none" stroke="#d40" stroke-width="3" marker-end="url(#a)"/>
 <path d="M922 452 L1060 452 L1060 410 L1098 410" fill="none" stroke="#d40" stroke-width="3" marker-end="url(#a)"/>
@@ -50,8 +51,10 @@ table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;paddi
 <text x="640" y="680" text-anchor="middle" class="b">Raspberry Pi 4 (40-pin header)</text>
 <text x="640" y="702" text-anchor="middle" class="s">5 V in on pins 2 and 4 · cameras stay on its USB 3 ports (under 1.2 A)</text>
 <text x="640" y="722" text-anchor="middle" class="s">UART0 Roomba · UART3 LiDAR · UART5 HuskyLens · UART4 spare · I2C1 · shutdown and "halted" lines to the ESP32</text>
-<path d="M760 296 L745 296 L745 560 L640 560 L640 648" fill="none" stroke="#d40" stroke-width="3" marker-end="url(#a)"/>
-<text x="648" y="600" class="s" fill="#d40">switched 5 V to the Pi</text>
+<path d="M760 296 L745 296 L745 560 L712 560" fill="none" stroke="#d40" stroke-width="3" marker-end="url(#a)"/>
+<rect x="590" y="535" width="120" height="50" rx="8" fill="#fff" stroke="#d40" stroke-width="2"/><text x="650" y="556" text-anchor="middle" class="b">Ideal diode</text><text x="650" y="574" text-anchor="middle" class="s">~0.05 V drop</text>
+<line x1="650" y1="585" x2="650" y2="648" stroke="#d40" stroke-width="3" marker-end="url(#a)"/>
+<text x="658" y="606" class="s" fill="#d40">switched 5 V to the Pi</text>
 <!-- low-voltage connectors -->
 <rect x="200" y="380" width="200" height="60" rx="8" fill="#fff" stroke="#245" stroke-width="2"/><text x="300" y="405" text-anchor="middle" class="b">Roomba serial</text><text x="300" y="425" text-anchor="middle" class="s">to mini-DIN cable, BRC</text>
 <rect x="200" y="460" width="200" height="60" rx="8" fill="#fff" stroke="#245" stroke-width="2"/><text x="300" y="485" text-anchor="middle" class="b">5 V level buffer</text><text x="300" y="505" text-anchor="middle" class="s">Pi TX and BRC to Roomba</text>
@@ -65,12 +68,16 @@ table{border-collapse:collapse;margin-top:18px}td,th{border:1px solid #bbb;paddi
 <table><tr><th>Function</th><th>Pi GPIO</th><th>Header pins</th></tr>
 <tr><td>Roomba serial (UART0)</td><td>14 TX, 15 RX</td><td>8, 10</td></tr>
 <tr><td>Roomba BRC (wake)</td><td>17</td><td>11</td></tr>
-<tr><td>LiDAR (UART3)</td><td>4 TX, 5 RX</td><td>7, 29</td></tr>
-<tr><td>LiDAR motor PWM, if it has one</td><td>18</td><td>12</td></tr>
+<tr><td>RPLIDAR C1 (UART3, 460800 baud, 3.3 V)</td><td>4 TX, 5 RX</td><td>7, 29</td></tr>
 <tr><td>HuskyLens (UART5)</td><td>12 TX, 13 RX</td><td>32, 33</td></tr>
 <tr><td>Spare UART (UART4)</td><td>8 TX, 9 RX</td><td>24, 21</td></tr>
 <tr><td>I2C1: Qwiic and header</td><td>2 SDA, 3 SCL</td><td>3, 5</td></tr>
 <tr><td>ESP32 asks Pi to shut down</td><td>27</td><td>13</td></tr>
 <tr><td>Pi tells ESP32 it has halted</td><td>26</td><td>37</td></tr>
 <tr><td>5 V in / ground</td><td>–</td><td>2, 4 / 6, 9, 14, 20, 25, 30, 34, 39</td></tr></table>
+<h2 style="font-size:17px">Notes</h2>
+<ul>
+<li><b>Ideal diode on the Pi feed.</b> Lets current flow from the hat into the Pi only, so plugging in the Pi's USB-C while the hat powers it cannot push current back into the hat. A plain Schottky diode drops 0.3–0.5 V at 1.5 A and would put the Pi near its 4.63 V undervoltage warning. So it is a controller plus a P-MOSFET instead (e.g. LTC4412 with a low-resistance P-MOSFET), which drops about 0.05 V.</li>
+<li><b>RPLIDAR C1</b> (model from the x-drive repo's rplidar role). From Slamtec's C1 datasheet: XH2.54-5P socket (2.54 mm = 0.1 inch); signals VCC, TX, RX, GND; supply 4.8–5.2 V, ripple under 150 mV; 230 mA running (260 max), about 800 mA at start-up; UART 3.3 V TTL, 460800 baud, 8N1, inputs max 3.5 V, so it connects straight to the Pi with no level shifter. There is no motor pin: speed is set by a serial command, so GPIO18 is no longer used. Pin order from the datasheet drawing (figure 2-5): VCC (red), TX (yellow), RX (green), GND (black), empty.</li>
+</ul>
 </html>
