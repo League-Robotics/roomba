@@ -131,6 +131,8 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
         <a href="bin_long.html" id="nav-bin_long">Long bin</a>
         <a href="bin_addon.html" id="nav-bin_addon">Add-on tray</a>
         <a href="hub_frame.html" id="nav-hub_frame">Hub frame</a>
+        <a href="pi_hat.html" id="nav-pi_hat">Pi hat</a>
+        <a href="hub_side_frame.html" id="nav-hub_side_frame">Hub side frame</a>
       </nav>
       <h1 id="title"></h1>
       <p class="sub" id="sub"></p>
@@ -295,7 +297,40 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       { id: 'hpins', label: '2L pins', note: 'Six shown, down into your Lego plate: the four corners and the middle beam\'s ends. The middle beam has nine holes', move: -1, meshes: [['hub_pins', '#4a7bd1']] },
     ]},
   ];
-  const GROUPS = { hub_frame: HUB_GROUPS, plate_frame: FRAME_GROUPS, bin_bay: BAY_GROUPS, bin_long: LONG_GROUPS, bin_addon: ADDON_GROUPS }[VIEW.variant] || BIN_GROUPS;
+  const HUB_SIDE_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'sframe', label: 'Hub side frame', note: 'A plate 9 × 5 holes, 71.6 × 39.6 × 7.6, with three tabs on one long edge, 4.1 up. Tabs 9.6 × 3.2, 5 long: 3 beyond the hub\'s sheet to melt down. 38 pin holes. Prints standing on its back edge, tabs up', move: 0, meshes: [['hub_side_frame', '#e2dccf']] },
+    ]},
+    { name: 'Not printed', items: [
+      { id: 'ssheet', label: 'Hub\'s bottom sheet', note: 'Standing against the plate\'s edge. Its ear hangs 6.8 down the edge, the three slots over the tabs; the high row is not used. Slots as you measured. Outline 63 × 86.6, thickness 2 and the slots\' 3.3 from its ends are guesses', mode: 'ghost', move: 1, dir: [0, 1, 0], meshes: [['hub_sheet', '#8fb6dd']] },
+      { id: 'sbody', label: 'Hub\'s body', note: 'Over the plate, its end resting on the plate\'s top. 66 × 73 × 25: a guess from the photo. The ports are on its left and right faces', mode: 'ghost', move: 1, dir: [0, 1, 0], meshes: [['hub_body', '#2f3133']] },
+      { id: 'spins', label: '2L pins', note: 'Four shown, down into your Lego plate at the corners', move: -1, meshes: [['hub_pins', '#4a7bd1']] },
+    ]},
+  ];
+  const PIHAT_GROUPS = [
+    { name: 'Print', items: [
+      { id: 'phlegs', label: 'Four legs', note: '6.8 across, 14 tall. The cup in the foot drops over the Pi\'s own screw head: it can\'t slide, and it lifts straight off', move: -2, meshes: [['legs', '#e8743b']] },
+      { id: 'phspacer', label: 'Spacer', note: '5 tall at the corners and posts, a 1.6 web between them. Clears every part and pin', move: 1, meshes: [['spacer', '#4a90d9']] },
+    ]},
+    { name: 'Boards', items: [
+      { id: 'phtop', label: 'Top board', note: '72 × 92. Power, ESP32, connectors', move: 2, meshes: [['top_board', '#d9c38a'], ['top_copper', '#c8641e']] },
+      { id: 'phlow', label: 'Lower board', note: 'Same outline. Pi socket and crossings', move: -1, meshes: [['low_board', '#d9c38a'], ['low_copper', '#c8641e']] },
+      { id: 'phpins', label: 'Joining pins', note: 'Ordinary 0.1 inch header pins, soldered to both boards', move: 3, meshes: [['pins', '#d8b13a'], ['clips', '#26282c']] },
+    ]},
+    { name: 'Parts', items: [
+      { id: 'phmod', label: 'Pololu and ESP32', note: 'Plug in on top. Plain boxes, heights are typical', move: 4, meshes: [['modules', '#2b6e4f']] },
+      { id: 'phcon', label: 'Connectors and capacitors', note: 'Plain boxes, heights are typical', move: 4, meshes: [['connectors', '#e8b400']] },
+      { id: 'phsmall', label: 'Small parts in the gap', move: 1.5, meshes: [['small_parts', '#33363b']] },
+      { id: 'phsock', label: 'Pi socket', note: 'Long pins, body 3 mm off the board', move: -1.5, meshes: [['pi_socket', '#26282c']] },
+      { id: 'phscrews', label: 'M3 × 16 screws', note: 'Hold spacer, boards and legs together. They stop 6 mm above the Pi', move: 5, meshes: [['screws', '#a9b0b8']] },
+    ]},
+    { name: 'Raspberry Pi', items: [
+      { id: 'phpi', label: 'Pi 4', note: 'Board from the drawing; jacks are plain boxes', move: -3, meshes: [['pi_board', '#2f7d4a'], ['pi_parts', '#b9c0c7'], ['pi_screws', '#8a9098']] },
+    ]},
+  ];
+  const GROUPS = { pi_hat: PIHAT_GROUPS, hub_side_frame: HUB_SIDE_GROUPS, hub_frame: HUB_GROUPS, plate_frame: FRAME_GROUPS, bin_bay: BAY_GROUPS, bin_long: LONG_GROUPS, bin_addon: ADDON_GROUPS }[VIEW.variant] || BIN_GROUPS;
+  if (VIEW.variant === 'hub_side_frame') document.getElementById('zero').textContent = '0 on the plate\'s underside; the tabs\' middle is 4.1 up, the hub\'s body rests at 7.6';
+  if (VIEW.variant === 'pi_hat') document.getElementById('zero').parentElement.innerHTML = '<b>x</b> 0 at the Pi\'s SD-card end; +x toward its USB jacks<br><b>y</b> 0 at the Pi\'s GPIO edge; +y away from the Pi<br><b>z</b> up; 0 on the top face of the Pi\'s board';
   if (VIEW.variant === 'hub_frame') document.getElementById('zero').textContent = '0 on the frame\'s underside; the hub\'s sheet lies at 7.6';
   if (VIEW.variant === 'plate_frame') document.getElementById('zero').textContent = '0 on the faceplate\'s top; the panels sit at 20';
   // keep only the parts this version has
@@ -414,7 +449,8 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: 22px; line-heig
       p.edges.visible = edgesOn; p.edges.material.opacity = ghost ? 0.2 : 0.35;
       p.mat.emissive.set(hover === it ? 0x332200 : 0x000000);
     });
-    it.group.position.set(0, 0, it.move > 0 ? explode * it.move : explode * 0.6 * it.move);
+    const m = it.move > 0 ? explode * it.move : explode * 0.6 * it.move, d = it.dir || [0, 0, 1];
+    it.group.position.set(d[0] * m, d[1] * m, d[2] * m);
     const row = document.querySelector(`[data-row="${it.id}"]`);
     if (row) {
       row.classList.toggle('off', !on);

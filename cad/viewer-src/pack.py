@@ -46,6 +46,10 @@ main, title, sub = {
                   'A small tray for the empty cleaning-head space. It hooks onto the front wall of a bin bottom you already have, and over the robot\'s two tabs at the other end. First draft, not printed. Size shown is the add-on alone.'),
     'hub_frame': ('hub_frame', 'Hub frame: the Waveshare USB hub on LEGO',
                   'Three 9-hole beams, 11 rows deep, joined by three 4 mm connections underneath. Six oval tabs on the outer beams go up through the hub\'s slots, to be melted down. 13 pin holes. First draft, not printed. Size shown is the frame with its tabs.'),
+    'pi_hat': ('spacer', 'Pi hat: the milled stack and what holds it up',
+               'Two single-sided boards, copper down, joined by header pins. Four printed legs stand on the Pi: a cup in each foot drops over the Pi\'s own screw head. Nothing fixes it to the Pi; it lifts straight off. First draft, nothing made yet. Size shown is the spacer.'),
+    'hub_side_frame': ('hub_side_frame', 'Hub side frame: the Waveshare USB hub standing on a LEGO plate',
+                       'A LEGO plate, 9 x 5 holes, with three oval tabs on one 7.6 mm edge. The hub stands on end on the plate; the ear of its sheet hangs down that edge with its three slots over the tabs, which are melted down. Its ports face left and right. 38 pin holes. Third draft, not printed. Size shown is the plate with its tabs.'),
     'bin_fit_test': ('fit_test', 'Create 2 bin fit test',
                      'The top 9.5 mm of the bin bottom: print this first, and screw it to the real top half.'),
 }[variant]

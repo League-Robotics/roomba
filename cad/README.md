@@ -224,6 +224,49 @@ the slots that he melts down.
 - **Printed 2026-12-18** on verlet: Generic PLA, 0.20 mm Standard, yellow,
   48 min, 13.2 g. Not yet tried on the hub.
 
+## Hub side frame (third draft, printed, not yet tried on the hub)
+
+![From above and from the end](hub_side_frame_plan.png)
+
+[scad/hub_side_frame.scad](scad/hub_side_frame.scad),
+`print/hub_side_frame.stl`: a LEGO plate with three tabs on one 7.6 edge. The
+Waveshare USB hub stands on end on the plate, the ear of its sheet hanging
+down that edge over the tabs.
+Viewer: `http://127.0.0.1:8776/viewer/hub_side_frame.html`
+(`viewer-src/build.sh hub_side_frame`); picture:
+`tools/plan_hub_side_frame.py`.
+
+What Eric asked for (2026-12-21): "another one, which mounts on the side, and
+has LEGO pin holes." Of the first draft: "the mount tabs are up and down, not
+on the sides. You are basically making a LEGO plate with three mounting tabs
+on the 7.6 mm side. The ports need to be on the sides, you have them on the
+top and bottom." Of the second: "rotate the hub so its body is over the plate,
+the tab is hanging off the side, and the body of the hub is resting on the top
+of the plate."
+
+- **So:** the plate lies flat and pins down. The hub stands on it, its body's
+  end face on the plate's top. Its sheet stands against the plate's edge; the
+  sheet's ear, longer than the body, hangs down the edge, and its three slots
+  go over the three tabs. The high row of slots is not used. The ports are on
+  the hub's two long faces, which face left and right.
+- **Measured by Eric** (2026-11-05): the slots, as for the hub frame.
+- **Our picks:** plate 9 × 5 holes, 71.6 × 39.6 × 7.6, 38 pin holes: every
+  cell but the seven beside the tabs. Tabs 9.6 × 3.2, 5 long.
+- **Guessed, and it matters:** the tabs are 4.1 above the plate's underside,
+  3.5 below its top. That comes from two guesses: the sheet 86.6 long against
+  a body 73 (an ear of 6.8), and the slots' middle 3.3 from the sheet's end.
+  Measure from the body's end face to the middle of the slots before printing;
+  it must be between 2.4 and 5.2 for the tabs to stay within the edge.
+- Print standing on the back edge, tabs up; no supports. The corners are
+  square so that edge sits flat on the bed. The long way goes along y, the
+  way an A1's bed moves, with a 5 brim.
+- **Printed 2026-12-21** on catmull: Generic PLA, 0.20 mm Standard, green,
+  5 brim, 1 h 7 min, 13.6 g, before the body-to-slots distance was measured.
+  Not yet tried on the hub.
+- **Rejected (2026-12-21):** the first draft, an upright wall 11 × 11 with a
+  foot, slot rows left and right (ports up and down). The second, this plate
+  with the hub's body out beyond the edge and off the plate.
+
 ## Bin bottom, measured from the models
 
 The bin files use the robot's own coordinates: origin at the robot's centre,

@@ -8,6 +8,7 @@ if ! curl -sf -o /dev/null "$url"; then
   ln -sfn "$PWD/viewer" "$root/viewer"; ln -sfn "$PWD/cad" "$root/cad"
   ln -sfn "$PWD/docs/interface-hat" "$root/interface-hat"
   ln -sfn "$PWD/docs/pi-hat" "$root/pi-hat"
+  ln -sfn "$PWD/docs/gateway-board" "$root/gateway-board"
   nohup python3 -m http.server 8776 --bind 127.0.0.1 --directory "$root" > /dev/null 2>&1 &
   disown; sleep 1
 fi
