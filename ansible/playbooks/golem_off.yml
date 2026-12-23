@@ -1,0 +1,15 @@
+# Turn off what Golem left on heimdall when the Pi moved to cyclops: its web page (nginx, http://cyclops.home showed it),
+# health check, beacon, ceiling camera and voice agent (Eric, 2026-12-22).
+#   cd ansible && ansible-playbook playbooks/golem_off.yml
+# Nothing is deleted. Golem's voice agent data stays in /var/log/xdrive_voice, and nowhere else.
+# Undo: systemctl enable --now <each of the names below>
+- name: Golem's programs off
+  hosts: heimdall
+  become: true
+  tasks:
+    - name: Stopped, and not started at boot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}.service"
+        state: stopped
+        enabled: false
+      loop: [nginx, xdrive-voice, golem-aprilcam, golem-ceiling, golem-health, golem-beacon]

@@ -13,6 +13,7 @@ Norse god; use that for ssh and Ansible. The Pi answers on both addresses.
 | Robot | Robot address | Pi | Pi address | Notes |
 |---|---|---|---|---|
 | minotaur | 192.168.4.108 | kjarr (3 Model B) | 192.168.4.158 | first robot; named kjarr 2026-12-15 (was jarl) |
+| cyclops | 192.168.4.105 | heimdall (4 Model B, Ubuntu) | 192.168.4.155 | named 2026-12-22; front sensors dead, so it is driven only under the floor camera; set up with `playbooks/cyclops.yml`, not `site.yml` |
 
 ## Making an SD card
 
@@ -91,8 +92,12 @@ gitignored. Never commit an image or `.env`.
 | `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): drive, seek dock and motor commands in, sensor stream out, stop watchdog |
 | `tools/roomba_link.py` | Mac side: `Robot` (the drive server over ssh) and `Pose` (AprilCam tag stream) |
 | `tools/hub_robot.py` | On the Pi (service `roomba-hub`): minotaur on the [Robot Hub](http://robots.home); takes `stop`, `goto`, `dock` |
+| `tools/cyclops_hub.py` | On heimdall (service `cyclops-hub`): cyclops on the Robot Hub, placed by the floor camera; takes `stop` only |
+| `tools/cyclops_web.py`, `tools/cyclops.html` | Its web page, http://cyclops.home, served by `cyclops_hub.py`: how it is, the floor camera's picture, a stop button |
 | `tools/hub_talk.sh` | Messages to and from other robots on the [Robot Hub](http://robots.home) |
 | `tools/goto.py` | Drive through field waypoints, steering by AprilCam |
+| `tools/floor_drive.py`, `tools/blind_legs.py` | Drive cyclops, which has no working front sensors, under the shop's floor camera, in short hops inside a fence |
+| `tools/cyclops_dock.py` | Drive cyclops home and onto its dock, by the floor camera and then by the wheels; `--undock` backs it off |
 | `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
 | `tools/odom_test.py`, `odom_fit.py`, `odom_laps.py` | Odometry calibration run, fit, and lap drift test |
 | `tools/demo.py` | Demo: tune, star across the field, spin, dock, undock, tune |

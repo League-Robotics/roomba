@@ -1,0 +1,12 @@
+# heimdall: Raspberry Pi 4 Model B, Ubuntu 24.04, the computer on the Roomba robot "cyclops" (named 2026-12-22).
+# Until 2026-12-20 it was on Golem (x-drive repo).
+# MACs: eth0 dc:a6:32:32:7d:94, wlan0 dc:a6:32:32:7d:95. Wired address 10.77.0.155/24 (Golem's own network).
+# On its card and nowhere else (2026-12-20, x-drive pis/README.md): Golem's voice agent data, /var/log/xdrive_voice.
+pi_model: "4"
+# The robot this Pi belongs to. The Pi also answers on the robot's address (playbooks/cyclops.yml).
+robot_name: cyclops
+robot_ip: 192.168.4.105
+# NO FRONT SENSORS on this robot (2026-12-22; a drilled hole probably hit the bumper board): both bumps read pressed,
+# all cliff signals 0 to 2 (2800 is normal), light bumpers dead. Safe mode won't drive it forward, and Full mode has
+# no safety stops at all: it will not stop at a wall, a foot or an edge.
+# Drive it only with tools/floor_drive.py, under the floor camera (buzzkill, camera 4). It wears AprilTag 73 (36h11).

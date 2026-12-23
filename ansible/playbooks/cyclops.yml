@@ -1,0 +1,97 @@
+# Cyclops on the Robot Hub: its Pi answers on the robot's address and runs tools/cyclops_hub.py, which also
+# serves its web page, http://cyclops.home (port 80: Golem's old nginx must stay off, playbooks/golem_off.yml).
+#   cd ansible && ansible-playbook playbooks/cyclops.yml
+# Not site.yml: that one makes a Pi minotaur, with a ceiling camera and a lens of its own.
+# Undo: systemctl disable --now cyclops-hub; rm -r /opt/cyclops-hub /etc/systemd/system/cyclops-hub.service;
+#       nmcli connection modify <the wlan0 connection> -ipv4.addresses 192.168.4.105/23
+- name: Cyclops on the Robot Hub
+  hosts: floor_roombas
+  become: true
+  vars:
+    hub_repo: "{{ playbook_dir }}/../../../../home-projects/busboom-home-network/services/robot-hub"
+    net_prefix: 23
+  tasks:
+    - name: Name of the Wi-Fi connection
+      ansible.builtin.command: nmcli -g GENERAL.CONNECTION device show wlan0
+      register: wifi
+      changed_when: false
+
+    - name: Its addresses
+      ansible.builtin.command: nmcli -g ipv4.addresses connection show "{{ wifi.stdout }}"
+      register: addresses
+      changed_when: false
+
+    # Second address, after the Pi's own. Written down for the next start and added by hand now, so that Wi-Fi never drops.
+    - name: The robot's address too, from the next start on
+      ansible.builtin.command: nmcli connection modify "{{ wifi.stdout }}" +ipv4.addresses {{ robot_ip }}/{{ net_prefix }}
+      when: robot_ip not in addresses.stdout
+
+    - name: And now
+      ansible.builtin.command: ip address replace {{ robot_ip }}/{{ net_prefix }} dev wlan0
+      when: robot_ip not in addresses.stdout
+
+    - name: Python's own parts
+      ansible.builtin.apt:
+        name: [python3-venv, python3-packaging]
+        update_cache: true
+        cache_valid_time: 86400
+
+    - name: Folder
+      ansible.builtin.file:
+        path: /opt/cyclops-hub
+        state: directory
+        mode: "0755"
+
+    # opencv: the version MOUNT in cyclops_hub.py was measured with (which corner of a tag comes first).
+    - name: Libraries
+      ansible.builtin.pip:
+        name: [paho-mqtt==2.*, grpcio, numpy, opencv-python-headless==5.1.0.*]
+        virtualenv: /opt/cyclops-hub/venv
+        virtualenv_command: python3 -m venv
+      notify: Restart cyclops-hub
+
+    - name: Program, and the hub's camera reader and measurements
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /opt/cyclops-hub/
+        mode: "0644"
+      loop:
+        - ../../tools/cyclops_hub.py
+        - ../../tools/cyclops_web.py
+        - ../../tools/cyclops.html
+        - "{{ hub_repo }}/tools/table.py"
+        - "{{ hub_repo }}/map/welding_table.json"
+      notify: Restart cyclops-hub
+
+    - name: Service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cyclops-hub.service
+        content: |
+          [Unit]
+          Description=Cyclops on the Robot Hub and its web page: where it is, its battery, and stop
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          ExecStart=/opt/cyclops-hub/venv/bin/python -u /opt/cyclops-hub/cyclops_hub.py
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      notify: Restart cyclops-hub
+
+    - name: It runs at boot
+      ansible.builtin.systemd_service:
+        name: cyclops-hub
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart cyclops-hub
+      ansible.builtin.systemd_service:
+        name: cyclops-hub
+        state: restarted
+        daemon_reload: true

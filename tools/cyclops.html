@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cyclops</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%236ea8fe'/><circle cx='8' cy='8' r='3' fill='%2314171a'/></svg>">
+<style>
+:root{color-scheme:dark;--bg:#14171a;--panel:#1d2226;--line:#39424a;--text:#e8ecef;--dim:#9aa6b0;--hit:#8cc0ff;--warn:#ffb454}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 18px}h1{font-size:20px;margin:0}#doing{flex:1;min-width:0}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;padding:0 18px 18px;align-items:start}
+section{background:var(--panel);border-radius:8px;padding:12px 14px}section+section{margin-top:14px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0 0;color:var(--dim);font-size:14px}
+.view{position:relative;aspect-ratio:8/5;background:#000;border-radius:4px;overflow:hidden}.view img,.view svg{position:absolute;inset:0;width:100%;height:100%}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}small{color:var(--dim);font-size:14px}
+button{font:inherit;font-weight:600;color:#fff;background:#9c3328;border:1px solid #c04a3d;border-radius:6px;padding:9px 26px;cursor:pointer}button:hover{background:#b03c30}
+a{color:var(--hit)}:focus-visible{outline:2px solid var(--hit);outline-offset:2px}.bad{color:var(--warn)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:0}main>*+*{margin-top:14px}}
+</style>
+<header><h1>Cyclops</h1><span id="doing" role="status">Connecting…</span><button id="stop">Stop</button></header>
+<main>
+<section><h2>The shop floor</h2><div class="view"><img id="floor" alt="" hidden><svg id="mark" viewBox="0 0 1280 800" aria-hidden="true"></svg></div><p id="seen"></p></section>
+<div>
+<section><h2>How it is</h2><dl><dt>Battery</dt><dd id="battery"></dd><dt>Where</dt><dd id="where"></dd><dt>Robot Hub</dt><dd id="hub"></dd></dl><p id="said" role="status"></p></section>
+<section><h2>About it</h2><p>A Roomba with a Raspberry Pi on it. Its front sensors are dead, so it can't feel or see what it meets. The camera over the shop floor sees the tag on its back, and it is only driven where that camera can see it. Nothing on this page drives it.</p>
+<p>Stop ends the program that drives it and stops the wheels. It is not a safety stop: it depends on Wi-Fi.</p>
+<p><a href="http://robots.home/robots/cyclops">Cyclops on the Robot Hub</a>, with the map and the other robots · <a href="/llms.txt">For programs</a></p></section>
+</div>
+</main>
+<script>
+const $ = i => document.getElementById(i);
+const ago = s => s < 3 ? 'now' : s < 90 ? Math.round(s) + ' s ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 172800 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago';
+const ftin = m => { const i = Math.round(Math.abs(m) / 0.0254 * 2) / 2; return Math.floor(i / 12) + "' " + i % 12 + '"'; };
+const compass = d => ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'][((Math.round(d / 45) % 8) + 8) % 8];
+const say = (id, text, small, bad) => { const e = $(id); e.textContent = text; e.className = bad ? 'bad' : ''; if (small) { const s = document.createElement('small'); s.textContent = ' ' + small; e.append(s); } };
+let shown = null;
+function draw(s) {
+  say('doing', s.doing === 'unknown' ? 'Nothing heard from the Roomba yet' : s.doing[0].toUpperCase() + s.doing.slice(1), s.note, s.doing === 'unknown');
+  const b = s.battery, p = s.place;
+  b ? say('battery', b.percent + '%', `${b.volts.toFixed(1)} V${b.dock ? ', on its dock' : ''}${s.now - b.t > 60 ? ', ' + ago(s.now - b.t) : ''}`, b.percent <= 25 && !b.dock) : say('battery', 'not known');
+  p ? say('where', `${ftin(p.north_m)} ${p.north_m < 0 ? 'south' : 'north'}, ${ftin(p.west_m)} ${p.west_m < 0 ? 'east' : 'west'} of the yellow dot, facing ${compass(p.heading_deg)}`, s.tag ? '' : 'seen there ' + ago(s.now - p.t)) : say('where', 'not seen since it started');
+  say('hub', s.hub ? 'connected' : 'not connected', '', !s.hub);
+  if (s.picture !== shown && s.picture) { shown = s.picture; $('floor').src = '/floor.jpg?t=' + s.picture; $('floor').alt = 'The shop floor from above'; $('floor').hidden = false; }
+  $('seen').textContent = s.picture ? `From above, ${ago(s.now - s.picture)}. ${s.tag ? 'Cyclops is in the ring.' : 'Cyclops is not in the picture.'}` : 'No picture from the floor camera yet.';
+  const m = $('mark'); m.replaceChildren();
+  if (s.tag) {
+    m.setAttribute('viewBox', '0 0 ' + s.size.join(' ')); const mid = k => s.tag.reduce((a, c) => a + c[k], 0) / 4;
+    for (const [col, w] of [['#000', 9], ['#8cc0ff', 4]]) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({cx: mid(0), cy: mid(1), r: 46, fill: 'none', stroke: col, 'stroke-width': w})) c.setAttribute(k, v); m.append(c); }
+  }
+}
+async function look() {
+  if (!document.hidden) try { draw(await (await fetch('/state.json', {signal: AbortSignal.timeout(5000)})).json()); } catch { say('doing', 'Cyclops does not answer', 'what is below is old', true); }
+  setTimeout(look, 1000);
+}
+look();
+$('stop').onclick = async () => {
+  say('said', 'Stopping…');
+  try { const a = await (await fetch('/stop', {method: 'POST', signal: AbortSignal.timeout(8000)})).json(); say('said', (a.ok ? 'It ' : 'It may still be moving. It ') + a.note + '.', '', !a.ok); }
+  catch { say('said', 'Cyclops did not answer. Go to it, or pick it up.', '', true); }
+};
+</script>
+</html>

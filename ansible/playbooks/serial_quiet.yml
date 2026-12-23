@@ -1,0 +1,30 @@
+# Keep Linux off the serial port that is wired to the Roomba: no boot messages, no login prompt.
+#   cd ansible && ansible-playbook playbooks/serial_quiet.yml --limit heimdall
+#
+# Found on heimdall, 2026-12-22: the Roomba prints a battery line while it charges, the login prompt took each one as
+# a login and answered "Login incorrect", and the Roomba kept playing "uh-oh" until heimdall was unplugged.
+# playbooks/site.yml does the same for a Pi that is set up in full.
+- name: Linux off the Roomba's serial port
+  hosts: roombas:floor_roombas
+  become: true
+  tasks:
+    # To undo on Ubuntu: put console=serial0,115200 back at the start of the line.
+    - name: No serial console on the kernel command line
+      ansible.builtin.replace:
+        path: /boot/firmware/cmdline.txt
+        regexp: 'console=(serial0|ttyS0|ttyAMA0),\d+\s*'
+        replace: ''
+      notify: Reboot
+
+    # ttyS0 on a Pi 4 as it comes, ttyAMA0 once Bluetooth is off the good UART.
+    - name: No login prompt on the serial port
+      ansible.builtin.systemd_service:
+        name: "serial-getty@{{ item }}.service"
+        state: stopped
+        masked: true
+      loop: [ttyS0, ttyAMA0]
+
+  handlers:
+    - name: Reboot
+      ansible.builtin.reboot:
+        reboot_timeout: 300
