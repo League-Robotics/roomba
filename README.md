@@ -15,6 +15,9 @@ Norse god; use that for ssh and Ansible. The Pi answers on both addresses.
 | minotaur | 192.168.4.108 | kjarr (3 Model B) | 192.168.4.158 | first robot; named kjarr 2026-12-15 (was jarl) |
 | cyclops | 192.168.4.105 | heimdall (4 Model B, Ubuntu) | 192.168.4.155 | named 2026-12-22; front sensors dead, so it is driven only under the floor camera; set up with `playbooks/cyclops.yml`, not `site.yml` |
 
+What is true of every one of them (size, speeds, battery floor) is in [robot-class.yaml](robot-class.yaml),
+for Busbot Core (League-Robotics/busbot-core). It is copied from the programs here: change both.
+
 ## Making an SD card
 
 Needs a Mac, Ansible (`ansible-inventory`), `jq`, this repo's `.env`
