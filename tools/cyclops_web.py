@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cyclops's own web page, http://cyclops.home: how it is, what the floor camera sees, and a stop button.
+"""Cyclops's own web page, http://cyclops.home: how it is, what its two cameras and the floor camera see, and a stop button.
 Runs inside cyclops_hub.py, on its Pi. Whatever goes wrong here must not keep that program from stopping the robot.
 
     /              the page (cyclops.html)
@@ -7,6 +7,7 @@ Runs inside cyclops_hub.py, on its Pi. Whatever goes wrong here must not keep th
     /floor.jpg     the floor camera's last picture, taken for finding the robot (every 20 s; 3 times a second when it moves)
     POST /stop     ends the driving program and stops the wheels, like the hub's command. Works without the hub
     /llms.txt      this, for language models
+The robot's own cameras are served by another program, cyclops_eyes.py on port 8080; the page fetches them from there.
 """
 import json, math, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,12 +16,14 @@ import cv2
 HERE, URL, PORT = os.path.dirname(os.path.abspath(__file__)), "http://cyclops.home", int(os.environ.get("CYCLOPS_WEB_PORT", 80))
 LLMS = f"""# Cyclops
 
-> A Roomba in the Robot Garage with a Raspberry Pi on it. Its front sensors are dead: it can't feel or see what it meets. A camera over the shop floor sees the tag on its back and says where it is. This page shows how it is and can stop it; nothing here drives it.
+> A Roomba in the Robot Garage with a Raspberry Pi on it, a camera looking forward and one looking up. It knows where it is from the tags on the ceiling; a camera over the shop floor sees the tag on its back too. This page shows what it sees and how it is, and can stop it; nothing here drives it.
 
 ## Read it
 
 - [State]({URL}/state.json): `doing` (idle, driving, charging, asleep, unknown), `note`, `battery`, `place` (metres north and west of the yellow dot on the shop floor, heading in degrees anticlockwise from north), and the floor camera's last picture: `picture` is when it was taken, `tag` the four corners of the robot's tag in it, or null when the robot is not in it. Times are Unix seconds; `now` is the robot's own clock
 - [Picture]({URL}/floor.jpg): that picture, 1280 x 800
+- [Front camera]({URL}:8080/front.jpg) and [up camera]({URL}:8080/up.jpg): the newest picture of each; `.mjpg` in place of `.jpg` is live video. Asking wakes a camera (a second or two); they rest 30 s after the last question
+- [What they see]({URL}:8080/state.json): `cameras.up.tags` and `cameras.front.tags`, 25h9 tag number to its four corners in the picture; `pose`, where the robot is by them (x north and y west in the shop frame, m; `th` anticlockwise from north, rad), null when they can't tell. Add `?idle` to look without waking the cameras
 
 ## Stop it
 

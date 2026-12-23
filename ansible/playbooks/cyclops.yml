@@ -1,8 +1,9 @@
 # Cyclops on the Robot Hub: its Pi answers on the robot's address and runs tools/cyclops_hub.py, which also
-# serves its web page, http://cyclops.home (port 80: Golem's old nginx must stay off, playbooks/golem_off.yml).
+# serves its web page, http://cyclops.home (port 80: Golem's old nginx must stay off, playbooks/golem_off.yml). Its two
+# cameras and its place by the ceiling tags: tools/cyclops_eyes.py, port 8080. It is driven through roomba-drive-server.
 #   cd ansible && ansible-playbook playbooks/cyclops.yml
 # Not site.yml: that one makes a Pi minotaur, with a ceiling camera and a lens of its own.
-# Undo: systemctl disable --now cyclops-hub; rm -r /opt/cyclops-hub /etc/systemd/system/cyclops-hub.service;
+# Undo: systemctl disable --now cyclops-hub cyclops-eyes; rm -r /opt/cyclops-hub /etc/systemd/system/cyclops-{hub,eyes}.service /usr/local/bin/roomba-drive-server;
 #       nmcli connection modify <the wlan0 connection> -ipv4.addresses 192.168.4.105/23
 - name: Cyclops on the Robot Hub
   hosts: floor_roombas
@@ -32,7 +33,7 @@
 
     - name: Python's own parts
       ansible.builtin.apt:
-        name: [python3-venv, python3-packaging]
+        name: [python3-venv, python3-packaging, python3-serial, v4l-utils]      # serial: for roomba-drive-server
         update_cache: true
         cache_valid_time: 86400
 
@@ -62,6 +63,49 @@
         - "{{ hub_repo }}/tools/table.py"
         - "{{ hub_repo }}/map/welding_table.json"
       notify: Restart cyclops-hub
+
+    - name: The cameras' program, the ceiling's map and the lenses
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /opt/cyclops-hub/
+        mode: "0644"
+      loop: "{{ ['cyclops_eyes.py', 'ceiling.py'] | map('regex_replace', '^', playbook_dir + '/../../tools/') | list + query('fileglob', playbook_dir + '/../../tools/cyclops_up.json', playbook_dir + '/../../tools/cyclops_front.json') }}"
+      notify: Restart cyclops-eyes
+
+    - name: Drive server (tools/drive_server.py), used by tools/ceiling_drive.py
+      ansible.builtin.copy:
+        src: ../../tools/drive_server.py
+        dest: /usr/local/bin/roomba-drive-server
+        mode: "0755"
+
+    - name: Service for the cameras
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cyclops-eyes.service
+        content: |
+          [Unit]
+          Description=Cyclops's front and up cameras, and where it is by the ceiling tags (port 8080)
+          After=network.target
+
+          [Service]
+          User=ansible
+          SupplementaryGroups=video
+          ExecStart=/opt/cyclops-hub/venv/bin/python -u /opt/cyclops-hub/cyclops_eyes.py
+          # Below the hub program, which stops the robot
+          Nice=5
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      notify: Restart cyclops-eyes
+
+    - name: The cameras' program runs at boot
+      ansible.builtin.systemd_service:
+        name: cyclops-eyes
+        enabled: true
+        state: started
+        daemon_reload: true
 
     - name: Service
       ansible.builtin.copy:
@@ -93,5 +137,11 @@
     - name: Restart cyclops-hub
       ansible.builtin.systemd_service:
         name: cyclops-hub
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart cyclops-eyes
+      ansible.builtin.systemd_service:
+        name: cyclops-eyes
         state: restarted
         daemon_reload: true
