@@ -186,6 +186,12 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
   tag in view, under 25 % battery (8 % for `dock`), or for a place outside the shop doors or too close to an obstacle.
 - **Stops by itself** if another robot's reported place comes within 25 cm of its edge. Golem cannot sense a
   Roomba, and this depends on both positions being right. It cannot see people: the bumper is all it has.
+- **Goes round robots that stand still** (since 2026-12-22): 12 cm from one that has not moved for a minute, 8 cm if it is parked within 0.9 m of
+  the dock (Golem). From one that moves about it keeps 35 cm. A robot that is off counts where it last said it was, even if it was carried
+  away since (Kraken on the bench): minotaur then goes round nothing, which does no harm as long as there is room.
+  The stop above comes at half the 12 or 8 cm for a robot standing still, at 25 cm for a moving one.
+- **Follows the planned line**, not just the next point (`aim` in `tools/ceiling_drive.py`, since 2026-12-22). Before that it could be 8 cm
+  beside the line, and stopped 4 cm from Cyclops. Tested with Cyclops asleep by the yellow dot: home from (-0.74, -0.35) to the dock, 3.2 m, no bumps, 12 cm from it at the closest.
 - **Anyone with a robot's login can move it**, and the claim is checked against the sender's name only.
 - **Tested:** refusal while claimed, `goto` with a heading, `stop` in mid-drive, and `dock` as far as the front of the dock.
   Leaving the dock and docking again by command worked on the tag hunt (docked in 20 s). Not tested: the listening turn for a moved dock, stopping for another robot.
@@ -198,6 +204,9 @@ Eric approved. Message formats: <http://robots.home/llms.txt>.
   listening, faces the middle of where the left and right IR receivers heard the dock, and docks from there. It remembers
   where it docked in `/var/lib/roomba-hub/dock.json`. It listens only from in front of the old place: a dock moved out of
   earshot of that has to be found by hand. `dock.py --search` does the turn anyway.
+- **To give it another dock** (since 2026-12-22): drive it to about 0.8 m in front, then `dock.py --at x,y,heading` with where it will
+  sit docked (shop m, degrees). A dock may face any way: `dock.json` keeps the heading (`th`, rad) too. When run from the Mac, `dock.py`
+  does not write `dock.json` on the Pi; put it there afterwards. `dock` starts from straight in front, or up to about 20 degrees to the side when something is in the way there.
 - **Obstacles come from the hub's map** (<http://robots.home/api/map>), fetched before each drive; without the hub it uses
   the last one fetched, then the copy installed by `site.yml`.
 - Log: `journalctl -u roomba-hub` on kjarr.
@@ -260,6 +269,13 @@ Later that day the dock was found about 55 cm farther west: docked, the robot no
 sits at about (-1.00, 0.56). Turning in place and noting the headings at which the
 IR sensors (packets 17, 52, 53) hear the dock gives its bearing; three bearings
 placed it to about 10 cm. `dock.py` stops the robot if Seek Dock wanders off.
+
+**New dock near ceiling tag 14 (2026-12-22).** There are two Roombas now, so minotaur moved to a dock at the foot of the
+cabinet with tag 20 (cyan 28), between the welding cart and the north wall. It was found with the forward camera from (1.57, 0.13).
+Docked in 26 s from (1.51, 0.73); it pushed the dock round and sits at (1.50, 1.50) heading 121, charging at about 1 A.
+This is minotaur's own dock, and Golem parks right beside it (Eric, 2026-12-22), at about (2.06, 1.60): some 12 cm between them as
+minotaur backs out. Tested by hub command with Golem there: `dock`, `goto` out, `dock`. It took 48 s the first time (it missed the
+contacts, backed off and came in again by itself) and 19 s the second. It now sits at (1.46, 1.53) heading 114.
 
 ## Power: the serial port is not enough
 

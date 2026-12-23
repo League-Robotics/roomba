@@ -20,6 +20,14 @@ MODEL = os.environ.get("SHOP_MODEL") or os.path.join(os.path.dirname(os.path.abs
 if not os.path.exists(MODEL): MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop_model.json")      # on the Pi
 RADIUS, MARGIN = 0.175, 0.10
 MIN_BATTERY = 25
+AHEAD = 0.25                    # m: it steers for the point of the leg this far on, so it comes back onto the line, not just to its end
+
+def aim(p, a, b):
+    """The point to steer for from p, on the leg from a to b."""
+    n = math.dist(a, b)
+    if n < 1e-6: return b
+    u = ((b[0] - a[0]) / n, (b[1] - a[1]) / n); k = min(n, max(0.0, (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) + AHEAD)
+    return a[0] + k * u[0], a[1] + k * u[1]
 
 def seg_dist(p, a, b):
     dx, dy = b[0] - a[0], b[1] - a[1]; n = dx * dx + dy * dy
@@ -183,22 +191,22 @@ def main():
             move(0, 0.6, turn=math.radians(40))
         raise RuntimeError("lost: no ceiling tag in a full turn")
     try:
-        t_run = time.time()
+        t_run = time.time(); leg = od.get()[:2]              # leg: where the line it follows begins; anew after a bump or a look round
         for gx, gy in pts:
             t0 = time.time(); limit = 25 + math.dist(od.get()[:2], (gx, gy)) / (a.speed / 1000) * 2.5
             while True:
                 check()
-                if bot.sensors.get(7, 0) & 3: bot.drive(0, 0); bumped(); t0 = time.time(); continue
-                if od.since > a.blind: bot.drive(0, 0); look(); continue
+                if bot.sensors.get(7, 0) & 3: bot.drive(0, 0); bumped(); t0 = time.time(); leg = od.get()[:2]; continue
+                if od.since > a.blind: bot.drive(0, 0); look(); leg = od.get()[:2]; continue
                 x, y, th = od.get(); d = math.hypot(gx - x, gy - y)
                 if d < 0.04: break
                 if time.time() - t0 > limit: raise RuntimeError("leg took too long")
-                e = wrap(math.atan2(gy - y, gx - x) - th); w = max(-0.7, min(0.7, 2.0 * e))
+                ax, ay = aim((x, y), leg, (gx, gy)) if d > 0.1 else (gx, gy); e = wrap(math.atan2(ay - y, ax - x) - th); w = max(-0.7, min(0.7, 2.0 * e))
                 if d < 0.08 and abs(e) > math.radians(60): break          # just past it
                 near = max(bot.sensors.get(i, 0) for i in range(46, 52)) > 150
                 v = 0 if abs(e) > math.radians(15) else min(60 if near or od.since > a.blind / 2 else a.speed, 40 + 400 * d)
                 bot.drive(v + w * WHEELBASE / 2, v - w * WHEELBASE / 2); time.sleep(0.04)
-            bot.drive(0, 0); x, y, th = od.get()
+            bot.drive(0, 0); x, y, th = od.get(); leg = (gx, gy)
             print(f"  at ({x:+.2f}, {y:+.2f}) heading {math.degrees(wrap(th)):.0f} | {od.fixes} fixes so far, tags {od.tags}", flush=True)
         t0 = time.time()
         while a.heading is not None and abs(e := wrap(math.radians(a.heading) - od.get()[2])) > math.radians(3):

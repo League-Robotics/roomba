@@ -32,19 +32,21 @@ STEP, CLEAR, ROOMY = 0.05, 0.13, 0.30          # grid, least clearance, clearanc
 DOCK_FRONT = 0.71                              # m in front of the docked robot: where dock.py starts from
 HUNGRY, FED = 35, 60                           # %: at HUNGRY it goes to charge by itself, and takes no goto until it is back to FED
 POWER_OFF = ["systemctl", "poweroff"]         # this service runs as root
-APART = 0.35                                   # m kept between this robot's edge and another's
+APART = 0.35                                   # m kept between this robot's edge and another's, if that one moves about
+PARKED, STILL = 0.12, 60                       # m kept from one that has not moved for STILL s, so as to get round it: the aisle past the saw is 1.4 m wide
+BESIDE, NEXT_TO = 0.08, 0.9                    # m kept from one parked within NEXT_TO m of the dock (Golem's place, 2026-12-22)
 
 class Refused(Exception): pass
 class Bind(Refused): pass                      # refused for something a person in the shop must put right
 
 def blocked_by(p, others):
-    """Name of the robot this place is too near to, if any. others: {name: (x, y, radius)}"""
-    return next((n for n, (x, y, r) in others.items() if math.hypot(p[0] - x, p[1] - y) < r + drive.RADIUS + APART), None)
+    """Name of the robot this place is too near to, if any. others: {name: (x, y, radius, m to keep from it)}"""
+    return next((n for n, (x, y, r, keep) in others.items() if math.hypot(p[0] - x, p[1] - y) < r + drive.RADIUS + keep), None)
 
 def free(p, boxes, others):
-    """Clearance at p in m, or -1 where the robot may not be."""
-    if not (INSIDE[0] <= p[0] <= INSIDE[1] and INSIDE[2] <= p[1] <= INSIDE[3]) or blocked_by(p, others): return -1.0
-    return drive.clearance(p, boxes)[0]
+    """Clearance at p in m; CLEAR or more where the robot may be. As near to another robot as is allowed counts as CLEAR."""
+    if not (INSIDE[0] <= p[0] <= INSIDE[1] and INSIDE[2] <= p[1] <= INSIDE[3]): return -1.0
+    return min([drive.clearance(p, boxes)[0]] + [math.hypot(p[0] - x, p[1] - y) - r - drive.RADIUS - keep + CLEAR for x, y, r, keep in others.values()])
 
 def line_ok(a, b, boxes, others):
     n = max(1, int(math.dist(a, b) / 0.03))
@@ -144,10 +146,13 @@ class Robot:
                 for n, f in (d.get("frames") or {}).items(): self.frames[n] = (float(f["x"]), float(f["y"]), math.radians(f.get("turn_deg", 0)))
             elif who != NAME:
                 o = self.others.setdefault(who, {"radius_m": 0.3}); o.update({k: d[k] for k in ("x", "y", "radius_m") if isinstance(d.get(k), (int, float))})
+                if "x" in o and "y" in o and math.dist(o.setdefault("at", (o["x"], o["y"])), (o["x"], o["y"])) > 0.05: o["at"], o["moved"] = (o["x"], o["y"]), time.time()
         except (ValueError, KeyError, TypeError, AttributeError) as e: print("bad message on", m.topic, repr(e), flush=True)
     def near(self):
-        """Where other robots are. One that has gone offline counts where it was last."""
-        return {n: (o["x"], o["y"], o["radius_m"]) for n, o in list(self.others.items()) if "x" in o and "y" in o}
+        """Where other robots are, and how far to keep from each. One that has gone offline counts where it was last."""
+        home, now = dock.known()[:2], time.time()
+        keep = lambda o: APART if now - o.get("moved", 0) < STILL else BESIDE if math.dist((o["x"], o["y"]), home) < NEXT_TO else PARKED
+        return {n: (o["x"], o["y"], o["radius_m"], keep(o)) for n, o in list(self.others.items()) if "x" in o and "y" in o}
 
     def command(self, d, retained):
         i = d.get("id"); now = time.time(); ends = d.get("expires", d.get("t", 0) + 10)
@@ -224,8 +229,8 @@ class Robot:
         self.fresh_map(); at, charging = self.ready(least); others = self.near()
         if charging:
             # It backs out 45 cm with nothing behind to feel with: never towards another robot.
-            p = self.eyes()["pose"] or {}; th = p.get("th", math.pi); back = (at[0] - 0.45 * math.cos(th), at[1] - 0.45 * math.sin(th))
-            if n := blocked_by(back, others): raise Refused(f"{n} is too near my dock to back out")
+            p = self.eyes()["pose"] or {}; th = p.get("th", math.pi); out = [(at[0] - k * math.cos(th), at[1] - k * math.sin(th)) for k in (0.1, 0.2, 0.3, 0.45)]; back = out[-1]
+            if n := next(filter(None, (blocked_by(q, others) for q in out)), None): raise Refused(f"{n} is too near my dock to back out")
             plan(back, goal, self.boxes, others)                 # refuse before leaving the dock
             if tell: self.reply(i, "accepted", "leaving the dock first")
             self.child("undock.py"); time.sleep(1.5); at, _ = self.ready(least)
@@ -234,13 +239,21 @@ class Robot:
         extra = [] if heading is None else ["--heading", f"{heading:.1f}"]
         return self.child("ceiling_drive.py", "--host", "localhost", "--speed", "110", "--min-battery", str(least), "--out", os.environ.get("STATE_DIRECTORY", "/tmp"),
                           *extra, "--", *(f"{x:.3f},{y:.3f}" for x, y in way))
+    def dock_front(self, d):
+        """Where dock.py is to start from: straight out in front of the docked place d (x, y, heading) if there is room for the robot,
+        else the nearest place to that which has room and still looks into the dock's front."""
+        self.fresh_map(); others = self.near(); c, s = math.cos(d[2]), math.sin(d[2]); spots = []
+        for out in (DOCK_FRONT + 0.05 * k for k in range(9)):
+            for side in (0.05 * k for k in range(-9, 10)):
+                if abs(side) <= 0.4 * out: spots.append((out - DOCK_FRONT + abs(side), (d[0] - out * c - side * s, d[1] - out * s + side * c)))
+        return next((p for _, p in sorted(spots) if free(p, self.boxes, others) >= CLEAR), min(spots)[1])      # none: drive_to says what is in the way
     def work(self, i, do, goal):
         own = i.startswith(f"{NAME}-charge-"); what = "go where it was sent" if do == "goto" else "dock"      # own: its own trip to charge, nobody waits for the reply
         try:
             if do == "goto": self.reply(i, "done", self.drive_to(i, goal[:2], drive.MIN_BATTERY, goal[2]))
             else:
                 if self.ready(8)[1]: self.reply(i, "done", "already on the dock"); return
-                x, y = dock.known(); front = (x + DOCK_FRONT, y)
+                front = self.dock_front(dock.known())
                 if math.dist(self.ready(8)[0], front) > 0.10: self.drive_to(i, front, 8)
                 else: self.reply(i, "accepted", "in front of the dock already")
                 self.reply(i, "done", self.child("dock.py"))
@@ -299,9 +312,9 @@ class Robot:
         if p and p["t"] > self.pose_t:
             self.pose_t = p["t"]; self.say("pose", {"t": p["t"], **me(p["x"], p["y"], p["th"], [f"25h9-{k}" for k in p["tags"]])}, qos=0)
         if job and p and now - p["t"] < 3:
-            for n, (x, y, rad) in self.near().items():           # another robot came close while driving
-                d = math.hypot(p["x"] - x, p["y"] - y) - rad - drive.RADIUS; was = self.gap.get(n, 9); self.gap[n] = d
-                if d < 0.25 and d < was - 0.01: self.cancel(f"{n} is {max(d, 0):.2f} m away")
+            for n, (x, y, rad, keep) in self.near().items():     # another robot came close while driving
+                d = math.hypot(p["x"] - x, p["y"] - y) - rad - drive.RADIUS; was = self.gap[n] = max(d, self.gap.get(n, d))      # the furthest since it set off: it may start out close
+                if d < (0.25 if keep == APART else keep / 2) and d < was - 0.02: self.cancel(f"{n} is {max(d, 0):.2f} m away")
         else: self.gap = {}
         if now > self.said.get("walls", 0) + 5:
             self.said["walls"] = now; last = None
