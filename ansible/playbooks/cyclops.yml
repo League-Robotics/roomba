@@ -8,7 +8,7 @@
   hosts: floor_roombas
   become: true
   vars:
-    hub_repo: "{{ playbook_dir }}/../../../../home-projects/busboom-home-network/services/robot-hub"
+    neighbour: "python3 {{ playbook_dir }}/../../tools/neighbours.py"
     net_prefix: 23
   tasks:
     - name: Name of the Wi-Fi connection
@@ -59,8 +59,8 @@
         - ../../tools/cyclops_hub.py
         - ../../tools/cyclops_web.py
         - ../../tools/cyclops.html
-        - "{{ hub_repo }}/tools/table.py"
-        - "{{ hub_repo }}/map/welding_table.json"
+        - "{{ lookup('pipe', neighbour + ' table.py') }}"
+        - "{{ lookup('pipe', neighbour + ' welding_table.json') }}"
       notify: Restart cyclops-hub
 
     - name: Service

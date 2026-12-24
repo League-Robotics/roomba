@@ -6,7 +6,7 @@
     ... tools/cyclops_dock.py --undock          # back off the dock instead
     ... tools/cyclops_dock.py --at x,y,heading  # where it sits docked (shop m, degrees), if not as in DOCK
 
-Runs on the Mac, beside busboom-home-network. The Open Interface's Seek Dock is no use here: with the cliff and bump sensors dead
+Runs on the Mac, beside busbot-core and busboom-home-network (neighbours.py). The Open Interface's Seek Dock is no use here: with the cliff and bump sensors dead
 the robot's own programs refuse to drive. So: place it from the camera's pictures (cyclops_hub.Eye), go in short hops to the line
 straight in front of the dock, line up, and creep forward until the charger is felt (tools/blind_legs.py: dock). The camera loses
 the tag a few cm before that; the wheels count the rest. If nothing is felt it settles with moves of 1 cm
@@ -14,8 +14,8 @@ the tag a few cm before that; the wheels count the rest. If nothing is felt it s
 It looks at the hub's claim first, and keeps 40 cm from where other robots say they are.
 """
 import argparse, json, math, os, sys, threading, time, urllib.request
-HERE = os.path.dirname(os.path.abspath(__file__)); NET = os.path.join(HERE, "../../../home-projects/busboom-home-network"); HUB = os.path.join(NET, "services/robot-hub")
-sys.path[:0] = [HERE, os.path.join(HUB, "tools")]; os.environ.setdefault("APRILCAM", "buzzkill.home:5280")
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import neighbours
+sys.path.append(neighbours.TOOLS); os.environ.setdefault("APRILCAM", "buzzkill.home:5280")
 import cv2, numpy as np
 import cyclops_hub as H, floor_drive as F, paint
 from table import Unsure, picture
@@ -167,7 +167,7 @@ def main():
     if why := claimed(): print("claimed by", why); return 1
     ssh = ["ssh", "-i", F.KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", f"ansible@{a.pi}"]
     with open(os.path.join(HERE, "blind_legs.py")) as f: F.subprocess.run(ssh + ["cat > /tmp/blind_legs.py"], stdin=f, check=True)
-    with open(os.path.join(HUB, "map/welding_table.json")) as f: eye = H.Eye(json.load(f)["check_camera"])
+    with open(neighbours.WELDING_TABLE) as f: eye = H.Eye(json.load(f)["check_camera"])
     legs = home = None
     try:
         legs = F.Legs(ssh + ["sudo python3 -u /tmp/blind_legs.py"]); home = Home(eye, legs, tuple(map(float, a.at.split(","))) if a.at else DOCK)
