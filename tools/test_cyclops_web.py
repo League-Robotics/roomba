@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """cyclops_web.py without a robot: the page, its picture, and that its stop button stops. A few seconds.
   uv run --no-project --with numpy --with opencv-python-headless --with grpcio python3 tools/test_cyclops_web.py
-Needs busboom-home-network beside this repo's folder. `--keep` leaves the page up on http://localhost:8097 for ten minutes, with the real floor camera's picture."""
+Needs busbot-core and busboom-home-network beside robot-projects, or see neighbours.py. `--keep` leaves the page up on http://localhost:8097 for ten minutes, with the real floor camera's picture."""
 import json, os, sys, time, types, urllib.error, urllib.request
-HERE = os.path.dirname(os.path.abspath(__file__)); HUB = os.path.join(HERE, "../../../home-projects/busboom-home-network/services/robot-hub")
-sys.path[:0] = [HERE, os.path.join(HUB, "tools")]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import neighbours; sys.path.append(neighbours.TOOLS)
 import cv2, numpy as np
 import cyclops_hub as H, cyclops_web as W
 PORT = int(os.environ.get("TEST_PORT", 8097)); U = f"http://127.0.0.1:{PORT}"
@@ -14,7 +13,7 @@ def ask(p, method="GET"):
         with urllib.request.urlopen(urllib.request.Request(U + p, method=method), timeout=5) as r: return r.status, r.headers["Content-Type"], r.read()
     except urllib.error.HTTPError as e: return e.code, e.headers["Content-Type"], e.read()
 
-with open(os.path.join(HUB, "map/welding_table.json")) as f: eye = H.Eye(json.load(f)["check_camera"])
+with open(neighbours.WELDING_TABLE) as f: eye = H.Eye(json.load(f)["check_camera"])
 stops = []
 def stop(): stops.append(1); return answer
 answer = (True, "was not moving"); body = types.SimpleNamespace(state="unknown", last=None, stop=stop)
