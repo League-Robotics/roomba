@@ -113,6 +113,7 @@ try:
         if moving and time.time() - last > WATCHDOG:
             drive(0, 0); moving = False
 finally:
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)      # tidying up already: being told once more must not cut it short (the stream would stay on)
     if seeking and not charger: s.write(bytes([131])); time.sleep(0.05)    # Seek Dock runs by itself: leaving it needs a mode change
     drive(0, 0); motors_off(); time.sleep(0.05)
     s.write(bytes([150, 0]))                     # stop the stream

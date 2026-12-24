@@ -1,0 +1,16 @@
+# What is true of every Roomba (iRobot Create 2) robot. What each setting means: League-Robotics/busbot-core,
+# config/robot.yaml. What belongs to one robot (its computer, sensors, tags) is not in here.
+class: roomba
+about: iRobot Create 2, two driven wheels, turns on the spot
+drive:
+  sideways: false
+  link: local                   # tools/drive_server.py, started by whichever program drives
+  stops_after_s: 0.5            # drive_server.py: WATCHDOG
+size:
+  radius_m: 0.173               # to the bumper
+speed:                          # what the driving tools use (goto.py). The wheels themselves can do 0.5 m/s
+  forward_m_s: 0.12
+  turn_rad_s: 1.2
+battery:
+  unit: "%"                     # measured by the robot itself
+  no_drive: 25                  # ceiling_drive.py: MIN_BATTERY

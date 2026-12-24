@@ -6,15 +6,15 @@
     ... tools/cyclops_dock.py --undock          # back off the dock instead
     ... tools/cyclops_dock.py --at x,y,heading  # where it sits docked (shop m, degrees), if not as in DOCK
 
-Runs on the Mac, beside busboom-home-network. Where the robot hears the dock's infrared beams, its own Seek Dock does everything.
+Runs on the Mac, beside busbot-core and busboom-home-network (neighbours.py). Where the robot hears the dock's infrared beams, its own Seek Dock does everything.
 Elsewhere this places it from the floor camera's pictures (cyclops_hub.Eye), goes in short hops to the point straight in front of the
 dock, faces it, and then sends Seek Dock. (Until
 2026-12-23 this program crept onto the contacts itself, because the old base's dead sensors kept Seek Dock from running.)
 It looks at the hub's claim first, and keeps 40 cm from where other robots say they are.
 """
 import argparse, json, math, os, sys, threading, time, urllib.request
-HERE = os.path.dirname(os.path.abspath(__file__)); NET = os.path.join(HERE, "../../../home-projects/busboom-home-network"); HUB = os.path.join(NET, "services/robot-hub")
-sys.path[:0] = [HERE, os.path.join(HUB, "tools")]; os.environ.setdefault("APRILCAM", "buzzkill.home:5280")
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import neighbours
+sys.path.append(neighbours.TOOLS); os.environ.setdefault("APRILCAM", "buzzkill.home:5280")
 import cv2, numpy as np
 import cyclops_hub as H, floor_drive as F, paint
 from table import Unsure, picture
@@ -148,7 +148,7 @@ def main():
     if why := claimed(): print("claimed by", why); return 1
     ssh = ["ssh", "-i", F.KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", f"ansible@{a.pi}"]
     with open(os.path.join(HERE, "blind_legs.py")) as f: F.subprocess.run(ssh + ["cat > /tmp/blind_legs.py"], stdin=f, check=True)
-    with open(os.path.join(HUB, "map/welding_table.json")) as f: eye = H.Eye(json.load(f)["check_camera"])
+    with open(neighbours.WELDING_TABLE) as f: eye = H.Eye(json.load(f)["check_camera"])
     legs = home = None
     try:
         if not (a.undock or a.to or a.listen) and seek(a.pi): print("FINISHED"); return 0      # it hears the dock: nothing to line up

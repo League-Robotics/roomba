@@ -37,7 +37,7 @@ LLMS = f"""# Cyclops
 
 def state(hub):
     doing, shot, last, at = hub.said.get("activity", (0, None))[1] or {}, hub.eye.shot, hub.body.last, hub.at
-    s = {"now": time.time(), "doing": hub.body.state, "moving": doing.get("moving"), "note": doing.get("note", ""), "hub": hub.c.is_connected(), "place": None, "picture": None, "tag": None,
+    s = {"now": time.time(), "doing": hub.body.state, "moving": doing.get("moving"), "note": doing.get("note", ""), "hub": hub.on_the_hub(), "place": None, "picture": None, "tag": None,
          "battery": last and {k: last.get(k) for k in ("t", "percent", "volts", "ma", "dock")}}
     if at:
         t, x, y, h = at; dx, dy, turn = hub.eye.dot; x, y = x - dx, y - dy; c, n = math.cos(turn), math.sin(turn)

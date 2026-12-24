@@ -15,6 +15,21 @@ Norse god; use that for ssh and Ansible. The Pi answers on both addresses.
 | minotaur | 192.168.4.108 | kjarr (3 Model B) | 192.168.4.158 | first robot; named kjarr 2026-12-15 (was jarl) |
 | cyclops | 192.168.4.105 | heimdall (4 Model B, Ubuntu) | 192.168.4.155 | new base 2026-12-23, all its sensors work; a camera looking up and one looking forward; wears tag 36h11-100; set up with `playbooks/cyclops.yml`, not `site.yml` |
 
+What is true of every one of them (size, speeds, battery floor) is in [robot-class.yaml](robot-class.yaml),
+for Busbot Core (League-Robotics/busbot-core). It is copied from the programs here: change both.
+
+### With Busbot Core on the robot
+
+Core's `bb-hub-client` then speaks for the robot on the Robot Hub, takes the hub's commands, stops the wheels and turns the
+Pi off. `roomba-hub` and `cyclops-hub` go on running: they know what core doesn't. Minotaur's plans a way, docks, goes to
+charge by itself and calls for help; Cyclops's finds its place from the floor camera and serves its page. They notice
+by themselves whether core is there ([tools/bb_core.py](tools/bb_core.py)), and do as before when it isn't. The test
+for both ways, and for the change from one to the other, needs Docker but no robot:
+
+```bash
+uv run -q --no-project python3 tools/test_with_core.py
+```
+
 ## Making an SD card
 
 Needs a Mac, Ansible (`ansible-inventory`), `jq`, this repo's `.env`
