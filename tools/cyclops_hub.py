@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """cyclops-hub: Cyclops on the Robot Hub (http://robots.home/llms.txt). Runs on its Pi, heimdall (ansible/playbooks/cyclops.yml).
 
-Cyclops can't see: the shop's floor camera (buzzkill, camera 4) sees the tag on its back. This takes that camera's pictures, works
-out where the robot is and says so on the hub, with its battery. Every 20 s while it stands still, about 3 times a second when it moves.
+The shop's floor camera (buzzkill, camera 4) sees the tag on its back. This takes that camera's pictures, works out where the robot
+is and says so on the hub, with its battery. Every 20 s while it stands still, about 3 times a second when it moves. Where the floor
+camera does not see it, its own cameras say where it is, if they are running (cyclops_eyes.py, by the ceiling tags).
 
-It takes one command, stop. It never drives: tools/floor_drive.py does that, through tools/blind_legs.py on this Pi. Both hold
-/run/lock/roomba-serial.lock while they use the robot. When blind_legs.py lets go of it, however it ended, this stops the wheels:
-nothing else would, if it had died in a move.
+It takes one command, stop. It never drives: roomba-drive-server (tools/ceiling_drive.py) and tools/blind_legs.py (tools/floor_drive.py,
+cyclops_dock.py) do, on this Pi. All hold /run/lock/roomba-serial.lock while they use the robot. When they let go of it, however they
+ended, this stops the wheels: nothing else would, if one had died in a move.
+
+Off its dock a Roomba falls asleep after 5 idle minutes, and then only the Clean button wakes it: so this keeps it awake, down to LOW %.
 
 Its own web page, http://cyclops.home, is served from here too: cyclops_web.py.
 
@@ -17,17 +20,20 @@ The camera's place is in welding_table.json ("check_camera"), and table.py reads
 If the plate with the tag is moved on the robot, measure MOUNT again.
 """
 import fcntl, json, math, os, select, signal, struct, sys, termios, threading, time
+import urllib.request
 import cv2, numpy as np
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import bb_core, cyclops_web
 from table import Unsure, picture, room                      # the hub's own way of reading its cameras
 
-NAME, TAG = "cyclops", 73                                    # 36h11
-MOUNT = {"ahead": -2.2, "left": 2.8, "up": 13.0, "turn": -91.2}      # cm from the turning centre to the tag, and degrees from the way the
-                                                             # tag's top edge runs to straight ahead. From the drive of 2026-12-22
-INFO = {"type": "Roomba, no front sensors: it can't feel or see what it meets", "ip": "192.168.4.105", "radius_m": 0.17,
-        "wears": [f"36h11-{TAG}"], "accepts": ["stop"]}
+NAME, TAG = "cyclops", 100                                     # 36h11
+MOUNT = {"ahead": -6.6, "left": 8.9, "up": 11.5, "turn": 88.2}       # cm from the turning centre to the tag, and degrees from the way the
+                                                             # tag's top edge runs to straight ahead. By eye, 2026-12-23
+EYES = os.environ.get("CYCLOPS_EYES", "http://127.0.0.1:8080/state.json?idle")
+INFO = {"type": "Roomba, front and ceiling cameras", "ip": "192.168.4.105", "radius_m": 0.17, "wears": [f"36h11-{TAG}"], "accepts": ["stop"],
+        "cameras": {"front (wakes it)": "http://cyclops.home:8080/front.jpg", "ceiling (wakes it)": "http://cyclops.home:8080/up.jpg"}}
+DRIVERS = (b"blind_legs", b"drive-server", b"drive_server")  # the programs that drive it
 LOCK, PORT = os.environ.get("ROOMBA_LOCK", "/run/lock/roomba-serial.lock"), os.environ.get("ROOMBA_PORT", "/dev/ttyS0")
 CAMERA_HOST = os.environ.get("APRILCAM", "buzzkill-rg.home:5280")
 REST, KEEP, SAY = 20, 20, 60                                 # s: between looks at rest; of quick looks after a move; at most between two words on the hub
@@ -69,12 +75,18 @@ def kept():
         with open(LAST) as f: return json.load(f)
     except (OSError, ValueError): return None
 
+def own_eyes():
+    """((x, y, heading in degrees), the tags it is from) by the robot's own cameras, if they run and see a mapped tag now."""
+    try: s = json.load(urllib.request.urlopen(EYES, timeout=1)); p = s["pose"]
+    except (OSError, ValueError, KeyError): return None
+    return ((p["x"], p["y"], math.degrees(p["th"])), [f"25h9-{i}" for i in p["tags"]]) if p and s["now"] - p["t"] < 2 and p["fit_m"] < 0.06 else None
+
 class Body:
     """The Roomba's serial port, when no driving program has it."""
     def __init__(self):
         self.lock = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o644); self.fd = os.open(PORT, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         a = termios.tcgetattr(self.fd); a[0] = a[1] = a[3] = 0; a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL; a[4] = a[5] = termios.B115200
-        termios.tcsetattr(self.fd, termios.TCSANOW, a); self.mine = threading.Lock(); self.state, self.last, self.misses = "unknown", kept(), 0
+        termios.tcsetattr(self.fd, termios.TCSANOW, a); self.mine = threading.Lock(); self.state, self.last, self.misses, self.wheels, self.awake_until = "unknown", kept(), 0, None, 0.0
     def take(self):
         try: fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return True
         except BlockingIOError: return False
@@ -83,18 +95,27 @@ class Body:
         """Process number of the driving program that has the port, or None."""
         try:
             pid = int(os.pread(self.lock, 20, 0).split()[0])
-            with open(f"/proc/{pid}/cmdline", "rb") as f: return pid if b"blind_legs" in f.read() else None
+            with open(f"/proc/{pid}/cmdline", "rb") as f: c = f.read(); return pid if any(d in c for d in DRIVERS) else None
         except (OSError, ValueError, IndexError): return None
     def still(self):
         """Wheels off, whatever mode it is in; then Passive."""
         for _ in range(3): os.write(self.fd, struct.pack(">Bhh", 145, 0, 0)); time.sleep(0.02)
         os.write(self.fd, bytes([128]))
+    def answers(self):
+        """Is it awake? Asks without Start: given in the first moments after Clean has woken it, Start sends it back to sleep (2026-12-23)."""
+        termios.tcflush(self.fd, termios.TCIFLUSH); os.write(self.fd, bytes([142, 35])); return bool(select.select([self.fd], [], [], 0.2)[0])
     def read(self):
+        if self.state in ("asleep", "unknown"):
+            if self.answers(): time.sleep(2)                 # just woken: let it come to itself
+            elif self.state == "asleep" or self.misses < 2: return None      # not known yet: a Roomba that is awake but has its interface shut says nothing, so then Start after all
         os.write(self.fd, bytes([128])); time.sleep(0.05); termios.tcflush(self.fd, termios.TCIFLUSH); os.write(self.fd, bytes([142, 100])); r = b""; end = time.time() + 0.2
         while time.time() < end and len(r) < 80:
             if select.select([self.fd], [], [], 0.05)[0]: r += os.read(self.fd, 4096)
         if len(r) != 80 or b"bat:" in r or r[40] > 3: return None
-        mv, ma, _, left, full = struct.unpack(">HhbHH", r[17:26])
+        mv, ma, _, left, full = struct.unpack(">HhbHH", r[17:26]); wheels, still = r[52:56], self.wheels == r[52:56]; self.wheels = wheels
+        # Touching Safe mode starts its 5 minutes again. Not while somebody pushes it or presses a button, nor in the air: Safe mode would hold the wheels
+        if full and still and not r[39] and not r[11] and not r[0] & 12 and 100 * left / full > LOW and time.time() > self.awake_until:
+            os.write(self.fd, bytes([131])); time.sleep(0.05); os.write(self.fd, bytes([128])); self.awake_until = time.time() + 60
         return {"t": time.time(), "percent": min(100, round(100 * left / full)), "volts": mv / 1000, "ma": ma, "dock": bool(r[39])} if full else None
     def watch(self):
         """For ever: is it driven, awake, charging?"""
@@ -106,7 +127,7 @@ class Body:
                     try:
                         if driven: self.still(); driven = False; due = 0.0; print("the driving program is gone: wheels off", flush=True)
                         if time.time() >= due:
-                            s = self.read(); self.misses = 0 if s else self.misses + 1; due = time.time() + (10 if s or self.misses > 3 else 1)
+                            s = self.read(); self.misses = 0 if s else self.misses + 1; due = time.time() + (10 if s else 1)
                             if s: self.last = s; self.state = "charging" if s["dock"] else "idle"; keep(s)
                             elif self.misses > 3: self.state = "asleep"
                     except OSError as e: self.state = "unknown"; print("serial port:", repr(e), flush=True)
@@ -147,7 +168,7 @@ class Hub:
         if not isinstance(i, str) or not i or i in self.handled or not isinstance(ends, (int, float)) or time.time() > ends: return
         self.handled = dict(list(self.handled.items())[-200:]) | {i: 1}; print("command", json.dumps(d)[:300], flush=True)
         if d.get("do") == "stop": ok, note = self.body.stop(); state = "done" if ok else "failed"
-        else: state, note = "refused", f"cyclops only takes stop, not {str(d.get('do'))[:40]!r}: it has no front sensors, and is driven with tools/floor_drive.py"
+        else: state, note = "refused", f"cyclops only takes stop, not {str(d.get('do'))[:40]!r}: it is driven with the roomba repo's tools/ceiling_drive.py"
         print("reply", i[:80], state, note, flush=True); self.say("reply", {"id": i[:80], "state": state, "note": note}, retain=False)
     def activity(self, moving):
         b, s = self.body.last, self.body.state; notes = [self.blind] if self.blind else []
@@ -161,13 +182,15 @@ class Hub:
         elif body != old and time.time() - t > 1 or time.time() - t > SAY: self.said["activity"] = (time.time(), body); self.say("activity", body)
     def step(self, now):
         """One look. True if it has moved since the last one."""
+        by, sigma, h_sigma = "camera", 0.03, 3
         try: p = self.eye.look(); self.blind = "" if p else "the floor camera does not see me"
         except Unsure as e: p = None; self.blind = str(e)[:120]
+        if not p and (own := own_eyes()): p, by = own; sigma, h_sigma = 0.05, 2
         if not p: return False                               # no place, no pose
         self.at = (now, *p)
-        t, x, y, h = self.said.get("pose", (0, 9e9, 0, 0)); moved = math.hypot(p[0] - x, p[1] - y) > 0.01 or abs(math.remainder(p[2] - h, 360)) > 1.5
+        t, x, y, h = self.said.get("pose", (0, 9e9, 0, 0)); moved = math.hypot(p[0] - x, p[1] - y) > 0.01 or abs(math.remainder(p[2] - h, 360)) > 4      # the small tag's heading wobbles by up to 3 degrees at rest
         if moved or now - t > SAY:
-            self.said["pose"] = (now, *p); self.say("pose", {"t": round(now, 3), "x": round(p[0], 3), "y": round(p[1], 3), "heading_deg": round(p[2], 1), "sigma_m": 0.03, "sigma_deg": 3, "from": ["camera"]}, qos=0)
+            self.said["pose"] = (now, *p); self.say("pose", {"t": round(now, 3), "x": round(p[0], 3), "y": round(p[1], 3), "heading_deg": round(p[2], 1), "sigma_m": sigma, "sigma_deg": h_sigma, "from": [by] if isinstance(by, str) else by}, qos=0)
         return moved and x < 9e8
     def run(self):
         threading.Thread(target=self.body.watch, daemon=True).start(); moved, looked = 0.0, 0.0

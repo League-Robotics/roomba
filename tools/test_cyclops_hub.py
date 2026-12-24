@@ -22,8 +22,9 @@ def until(f, s=5):
 
 with open(neighbours.WELDING_TABLE) as f: eye = H.Eye(json.load(f)["check_camera"])
 assert np.abs(eye.floor([(665, 423)])).max() < 1; print("ok  the yellow dot is where it is")
+now, H.MOUNT = H.MOUNT, {"ahead": -2.2, "left": 2.8, "up": 13.0, "turn": -91.2}             # as tag 73 sat on the first base
 x, y, h = eye.place([[700.3, 329.6], [700.6, 347.1], [682.8, 346.9], [683.25, 329.4]])      # the end of the tour of 2026-12-22: at pixel 683,327, facing the saw bench's far side (east)
-assert math.dist((x, y), (-0.143, 0.051)) < 0.02 and abs(h + 90) < 2; print(f"ok  the end of the first tour: {x:.3f}, {y:.3f}, {h:.0f} deg")
+assert math.dist((x, y), (-0.143, 0.051)) < 0.02 and abs(h + 90) < 2; print(f"ok  the end of the first tour: {x:.3f}, {y:.3f}, {h:.0f} deg"); H.MOUNT = now
 
 r.start(); body = H.Body(); body.driver = lambda: legs.pid; b = Broker(); hub = H.Hub(b, eye, body); threading.Thread(target=body.watch, daemon=True).start()
 assert until(lambda: body.state == "idle") and body.last["percent"] == 50; hub.activity(False); assert b.last("activity")["battery_percent"] == 50; print("ok  battery")

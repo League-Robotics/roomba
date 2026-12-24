@@ -13,7 +13,7 @@ Norse god; use that for ssh and Ansible. The Pi answers on both addresses.
 | Robot | Robot address | Pi | Pi address | Notes |
 |---|---|---|---|---|
 | minotaur | 192.168.4.108 | kjarr (3 Model B) | 192.168.4.158 | first robot; named kjarr 2026-12-15 (was jarl) |
-| cyclops | 192.168.4.105 | heimdall (4 Model B, Ubuntu) | 192.168.4.155 | named 2026-12-22; front sensors dead, so it is driven only under the floor camera; set up with `playbooks/cyclops.yml`, not `site.yml` |
+| cyclops | 192.168.4.105 | heimdall (4 Model B, Ubuntu) | 192.168.4.155 | new base 2026-12-23, all its sensors work; a camera looking up and one looking forward; wears tag 36h11-100; set up with `playbooks/cyclops.yml`, not `site.yml` |
 
 What is true of every one of them (size, speeds, battery floor) is in [robot-class.yaml](robot-class.yaml),
 for Busbot Core (League-Robotics/busbot-core). It is copied from the programs here: change both.
@@ -107,12 +107,14 @@ gitignored. Never commit an image or `.env`.
 | `tools/drive_server.py` | On the Pi (as `roomba-drive-server`): drive, seek dock and motor commands in, sensor stream out, stop watchdog |
 | `tools/roomba_link.py` | Mac side: `Robot` (the drive server over ssh) and `Pose` (AprilCam tag stream) |
 | `tools/hub_robot.py` | On the Pi (service `roomba-hub`): minotaur on the [Robot Hub](http://robots.home); takes `stop`, `goto`, `dock` |
-| `tools/cyclops_hub.py` | On heimdall (service `cyclops-hub`): cyclops on the Robot Hub, placed by the floor camera; takes `stop` only |
-| `tools/cyclops_web.py`, `tools/cyclops.html` | Its web page, http://cyclops.home, served by `cyclops_hub.py`: how it is, the floor camera's picture, a stop button |
+| `tools/cyclops_hub.py` | On heimdall (service `cyclops-hub`): cyclops on the Robot Hub, placed by the floor camera, or by its own up camera where that one does not see it; keeps the robot awake off its dock; takes `stop` only |
+| `tools/cyclops_eyes.py` | On heimdall (service `cyclops-eyes`, port 8080): its two cameras, the tags they see and its place from the ceiling tags, in the same form as minotaur's `eyes_server.py`, so `ceiling_drive.py --host cyclops.home` drives it |
+| `tools/cyclops_calib.py` | Measure cyclops's cameras: `drive` turns and moves it under the floor camera, `fit --write` makes `tools/cyclops_up.json` and, from the wall tags seen, `cyclops_front.json`. The runs so far are in `docs/cyclops/`. The front camera is only used where no ceiling tag is seen, by a wall tag. A knock may tip it: `cyclops_eyes.py` finds its tilt in each picture (`nod_deg`). Turned sideways or moved, it needs a new run |
+| `tools/cyclops_web.py`, `tools/cyclops.html` | Its web page, http://cyclops.home, served by `cyclops_hub.py`: how it is, its two cameras, the floor camera's picture, a stop button |
 | `tools/hub_talk.sh` | Messages to and from other robots on the [Robot Hub](http://robots.home) |
 | `tools/goto.py` | Drive through field waypoints, steering by AprilCam |
-| `tools/floor_drive.py`, `tools/blind_legs.py` | Drive cyclops, which has no working front sensors, under the shop's floor camera, in short hops inside a fence |
-| `tools/cyclops_dock.py` | Drive cyclops home and onto its dock, by the floor camera and then by the wheels; `--undock` backs it off |
+| `tools/floor_drive.py`, `tools/blind_legs.py` | Drive cyclops under the shop's floor camera, in short hops inside a fence, without using its own sensors (written when its old base's were dead) |
+| `tools/cyclops_dock.py` | Drive cyclops in front of its dock by the floor camera, then let the Roomba's own Seek Dock put it on; `--undock` backs it off |
 | `tools/spin_test.py` | Spin in place and fit the AprilCam tag's mount offset |
 | `tools/odom_test.py`, `odom_fit.py`, `odom_laps.py` | Odometry calibration run, fit, and lap drift test |
 | `tools/demo.py` | Demo: tune, star across the field, spin, dock, undock, tune |

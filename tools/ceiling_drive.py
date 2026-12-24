@@ -10,7 +10,8 @@ the wheels had the robot when the picture was taken, so it works on the move.
 With no tag seen for --blind metres it slows and turns to look; it stops if that
 finds nothing. On a bump it backs off, sidesteps and carries on, up to --bumps
 times. It also stops when someone presses Clean, and on a wheel drop, cliff, lost sensor stream, or a waypoint
-too near a mapped obstacle. Watch it at http://kjarr.home:8080/.
+too near a mapped obstacle. Driven from another computer, it also keeps clear of the other robots on the
+Robot Hub, before and during the drive (hub_robot.py, on the Pi, does that itself). Watch it at http://kjarr.home:8080/.
 """
 import argparse, bisect, collections, json, math, os, signal, sys, threading, time, urllib.request
 from roomba_link import Robot
@@ -61,6 +62,27 @@ def touched_face(x, y, th, bits, reach=0.45):
             best = (abs(gap), ax, f + out * BUMPER)
     return best and best[1:]
 
+KEEP = 0.20                      # m kept between this robot's edge and another robot's
+def in_way(a, b, others):
+    """The robot that driving from a to b would come too near to, or None. Going away from one that is already near is allowed."""
+    for n, (x, y, r) in others.items():
+        d = seg_dist((x, y), a, b)
+        if d < r + RADIUS + KEEP and d < math.dist((x, y), a) - 0.01: return n
+class Others:
+    """The other robots' places from the Robot Hub: {name: (x, y, radius)}, asked for every second."""
+    def __init__(self, me): self.me, self.now, self.t = me, {}, 0.0; self.ask(); threading.Thread(target=self.watch, daemon=True).start()
+    def ask(self):
+        d = json.load(urllib.request.urlopen("http://robots.home/api/robots", timeout=3)); d = d if isinstance(d, list) else d.get("robots", d); new = {}
+        for r in d if isinstance(d, list) else d.values():
+            p = r.get("pose")
+            if r["name"] != self.me and p and time.time() - p["t"] < 180: new[r["name"]] = (p["x"], p["y"], (r.get("info") or {}).get("radius_m") or 0.3)       # a robot that is on says its place every 20 s or so
+        self.now, self.t = new, time.time()
+    def watch(self):
+        while True:
+            time.sleep(1)
+            try: self.ask()
+            except (OSError, ValueError, KeyError): pass
+
 class Tracker(Odom):
     """Wheel odometry corrected by every ceiling fix from roomba-eyes."""
     LATENCY = 0.25                  # s from exposure to the picture's time stamp (estimate)
@@ -109,7 +131,7 @@ def main():
     ap.add_argument("--wait", action="store_true", help="start when someone presses Clean")
     ap.add_argument("--min-battery", type=int, default=MIN_BATTERY)
     ap.add_argument("--heading", type=float, help="turn to this at the end, degrees, anticlockwise from north")
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--alone", action="store_true", help="don't ask the Robot Hub where the other robots are")
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     pts = [tuple(map(float, p.split(","))) for p in a.points]; boxes = json.load(open(MODEL))["boxes"]
     f = open(os.path.join(a.out, "log.jsonl"), "a")
@@ -145,6 +167,13 @@ def main():
         prev = p
     print(f"{len(pts)} legs; tightest clearance {worst[0]*100:.0f} cm ({worst[1]})", flush=True)
     if worst[0] < MARGIN: raise SystemExit("too close to a mapped obstacle: not driving")
+    others = None
+    if not a.alone and a.host != "localhost":
+        try: others = Others({"kjarr": "minotaur", "heimdall": "cyclops"}.get(a.host.split(".")[0], a.host.split(".")[0]))
+        except (OSError, ValueError, KeyError) as e: raise SystemExit(f"the Robot Hub does not say where the other robots are ({e!r}): not driving. Look at the floor, then use --alone")
+        for p, q in zip([(r["x"], r["y"])] + pts, pts):
+            if n := in_way(p, q, others.now): raise SystemExit(f"{n} is in the way, at ({others.now[n][0]:+.2f}, {others.now[n][1]:+.2f}): not driving")
+        print("other robots about:", ", ".join(others.now) or "none", flush=True)
     if a.dry_run: return
 
     def told(*_a): raise RuntimeError("told to stop")
@@ -200,6 +229,9 @@ def main():
                 if od.since > a.blind: bot.drive(0, 0); look(); leg = od.get()[:2]; continue
                 x, y, th = od.get(); d = math.hypot(gx - x, gy - y)
                 if d < 0.04: break
+                if others:
+                    if time.time() - others.t > 10: raise RuntimeError("the Robot Hub stopped answering")
+                    if n := in_way((x, y), (x + (gx - x) * min(1, 0.4 / d), y + (gy - y) * min(1, 0.4 / d)), others.now): raise RuntimeError(f"{n} came into the way")
                 if time.time() - t0 > limit: raise RuntimeError("leg took too long")
                 ax, ay = aim((x, y), leg, (gx, gy)) if d > 0.1 else (gx, gy); e = wrap(math.atan2(ay - y, ax - x) - th); w = max(-0.7, min(0.7, 2.0 * e))
                 if d < 0.08 and abs(e) > math.radians(60): break          # just past it

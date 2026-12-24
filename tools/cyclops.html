@@ -4,20 +4,22 @@
 :root{color-scheme:dark;--bg:#14171a;--panel:#1d2226;--line:#39424a;--text:#e8ecef;--dim:#9aa6b0;--hit:#8cc0ff;--warn:#ffb454}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 18px}h1{font-size:20px;margin:0}#doing{flex:1;min-width:0}
-main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;padding:0 18px 18px;align-items:start}
-section{background:var(--panel);border-radius:8px;padding:12px 14px}section+section{margin-top:14px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0 0;color:var(--dim);font-size:14px}
-.view{position:relative;aspect-ratio:8/5;background:#000;border-radius:4px;overflow:hidden}.view img,.view svg{position:absolute;inset:0;width:100%;height:100%}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:0 18px 18px;align-items:start}
+section{background:var(--panel);border-radius:8px;padding:12px 14px}div>section+section{margin-top:14px}.front{aspect-ratio:4/3}.up{aspect-ratio:16/9}.old{opacity:.35}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0 0;color:var(--dim);font-size:14px}
+.view{position:relative;background:#000;border-radius:4px;overflow:hidden}.view img,.view svg{position:absolute;inset:0;width:100%;height:100%}
 dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}small{color:var(--dim);font-size:14px}
 button{font:inherit;font-weight:600;color:#fff;background:#9c3328;border:1px solid #c04a3d;border-radius:6px;padding:9px 26px;cursor:pointer}button:hover{background:#b03c30}
 a{color:var(--hit)}:focus-visible{outline:2px solid var(--hit);outline-offset:2px}.bad{color:var(--warn)}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:0}main>*+*{margin-top:14px}}
-</style>
+.floor{aspect-ratio:8/5}</style>
 <header><h1>Cyclops</h1><span id="doing" role="status">Connecting…</span><button id="stop">Stop</button></header>
 <main>
-<section><h2>The shop floor</h2><div class="view"><img id="floor" alt="" hidden><svg id="mark" viewBox="0 0 1280 800" aria-hidden="true"></svg></div><p id="seen"></p></section>
+<section><h2>Front camera</h2><div class="view front"><img id="front" alt="What Cyclops sees in front of it" hidden><svg id="frontm" viewBox="0 0 1280 960" aria-hidden="true"></svg></div><p id="frontp">Waking the camera…</p></section>
+<section><h2>Up camera</h2><div class="view up"><img id="up" alt="The shop ceiling above Cyclops" hidden><svg id="upm" viewBox="0 0 1280 720" aria-hidden="true"></svg></div><p id="upp">Waking the camera…</p></section>
+<section><h2>The shop floor</h2><div class="view floor"><img id="floor" alt="" hidden><svg id="mark" viewBox="0 0 1280 800" aria-hidden="true"></svg></div><p id="seen"></p></section>
 <div>
 <section><h2>How it is</h2><dl><dt>Battery</dt><dd id="battery"></dd><dt>Where</dt><dd id="where"></dd><dt>Robot Hub</dt><dd id="hub"></dd></dl><p id="said" role="status"></p></section>
-<section><h2>About it</h2><p>A Roomba with a Raspberry Pi on it. Its front sensors are dead, so it can't feel or see what it meets. The camera over the shop floor sees the tag on its back, and it is only driven where that camera can see it. Nothing on this page drives it.</p>
+<section><h2>About it</h2><p>A Roomba with a Raspberry Pi on it. The front camera looks where it is going; the up camera reads the tags on the ceiling, and they tell it where it is. The camera over the shop floor sees the tag on its back. The two cameras on the robot run only while somebody looks, to spare its battery. Nothing on this page drives it.</p>
 <p>Stop ends the program that drives it and stops the wheels. It is not a safety stop: it depends on Wi-Fi.</p>
 <p><a href="http://robots.home/robots/cyclops">Cyclops on the Robot Hub</a>, with the map and the other robots · <a href="/llms.txt">For programs</a></p></section>
 </div>
@@ -48,6 +50,31 @@ async function look() {
   setTimeout(look, 1000);
 }
 look();
+// The robot's own cameras: tools/cyclops_eyes.py, on port 8080 of the same machine. One picture at a time, so a lost connection only costs a picture.
+const eyes = `http://${location.hostname}:8080`, EL = (p, n, a, t) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; p.append(e); };
+async function pic(k) {
+  let wait = 150;
+  if (document.hidden) wait = 1000;
+  else try {
+    const r = await fetch(`${eyes}/${k}.jpg`, {signal: AbortSignal.timeout(10000)}); if (!r.ok) throw 0;
+    const u = URL.createObjectURL(await r.blob()), i = $(k); i.onload = () => URL.revokeObjectURL(u); i.src = u; i.hidden = false; i.className = '';
+  } catch { $(k).className = 'old'; wait = 1500; }
+  setTimeout(pic, wait, k);
+}
+function tags(k, c) {
+  const m = $(k + 'm'); m.replaceChildren(); m.setAttribute('viewBox', '0 0 ' + c.size.join(' ')); const ids = Object.keys(c.tags);
+  for (const i of ids) { const q = c.tags[i]; EL(m, 'polygon', {points: q.map(p => p.join()).join(' '), fill: 'none', stroke: '#8cc0ff', 'stroke-width': 5}); EL(m, 'text', {x: Math.max(...q.map(p => p[0])) + 8, y: q[0][1], fill: '#8cc0ff', 'font-size': 40, 'font-weight': 700, stroke: '#000', 'stroke-width': 8, 'paint-order': 'stroke'}, i); }
+  return !c.ok ? 'Not working: ' + c.error + '.' : `${c.rate_hz} pictures a second. ` + (ids.length ? `Tag${ids.length > 1 ? 's' : ''} ${ids.join(', ')} in view.` : 'No tags in view.');
+}
+async function seen() {
+  if (!document.hidden) try {
+    const s = await (await fetch(eyes + '/state.json', {signal: AbortSignal.timeout(5000)})).json(), p = s.pose;
+    $('frontp').textContent = tags('front', s.cameras.front);
+    $('upp').textContent = tags('up', s.cameras.up) + (p && p.source === 'ceiling' ? ` By them it faces ${compass(p.th * 180 / Math.PI)}; they fit to ${Math.round(p.fit_m * 1000)} mm.` : '');
+  } catch { for (const k of ['front', 'up']) $(k + 'p').textContent = 'The cameras do not answer.'; }
+  setTimeout(seen, 500);
+}
+pic('front'); pic('up'); seen();
 $('stop').onclick = async () => {
   say('said', 'Stopping…');
   try { const a = await (await fetch('/stop', {method: 'POST', signal: AbortSignal.timeout(8000)})).json(); say('said', (a.ok ? 'It ' : 'It may still be moving. It ') + a.note + '.', '', !a.ok); }

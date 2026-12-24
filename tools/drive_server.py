@@ -32,8 +32,9 @@ PACKETS = {7: (1, "B"), 18: (1, "B"), 17: (1, "B"), 52: (1, "B"), 53: (1, "B"), 
            **{i: (2, "H") for i in range(46, 52)},      # light bump signals L FL CL CR FR R
            **{i: (2, "H") for i in range(28, 32)}}      # cliff signals L FL FR R
 # roomba-eyes polls the Clean button on this port between sessions; it lets go while this is held.
-lock = open("/run/lock/roomba-serial.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
-s = serial.Serial("/dev/serial0", 115200, timeout=0)
+lock = open("/run/lock/roomba-serial.lock", "a+"); fcntl.flock(lock, fcntl.LOCK_EX)
+lock.truncate(0); lock.write(f"{os.getpid()}\n"); lock.flush()          # whom the hub's stop ends on Cyclops (cyclops_hub.py)
+s = serial.Serial("/dev/serial0" if os.path.exists("/dev/serial0") else "/dev/ttyS0", 115200, timeout=0)       # Ubuntu, on Cyclops, has no serial0
 
 def out(line):
     sys.stdout.write(line + "\n"); sys.stdout.flush()

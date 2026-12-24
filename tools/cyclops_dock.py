@@ -6,11 +6,10 @@
     ... tools/cyclops_dock.py --undock          # back off the dock instead
     ... tools/cyclops_dock.py --at x,y,heading  # where it sits docked (shop m, degrees), if not as in DOCK
 
-Runs on the Mac, beside busbot-core and busboom-home-network (neighbours.py). The Open Interface's Seek Dock is no use here: with the cliff and bump sensors dead
-the robot's own programs refuse to drive. So: place it from the camera's pictures (cyclops_hub.Eye), go in short hops to the line
-straight in front of the dock, line up, and creep forward until the charger is felt (tools/blind_legs.py: dock). The camera loses
-the tag a few cm before that; the wheels count the rest. If nothing is felt it settles with moves of 1 cm
-(seat), then backs out and tries again a little to one side.
+Runs on the Mac, beside busbot-core and busboom-home-network (neighbours.py). Where the robot hears the dock's infrared beams, its own Seek Dock does everything.
+Elsewhere this places it from the floor camera's pictures (cyclops_hub.Eye), goes in short hops to the point straight in front of the
+dock, faces it, and then sends Seek Dock. (Until
+2026-12-23 this program crept onto the contacts itself, because the old base's dead sensors kept Seek Dock from running.)
 It looks at the hub's claim first, and keeps 40 cm from where other robots say they are.
 """
 import argparse, json, math, os, sys, threading, time, urllib.request
@@ -20,11 +19,11 @@ import cv2, numpy as np
 import cyclops_hub as H, floor_drive as F, paint
 from table import Unsure, picture
 from floor_drive import Halt
+from roomba_link import Robot
 
-DOCK = (-1.214, 0.167, 180.0)                  # where it sits docked: x north, y west (shop m), heading. By the camera, the last 40 cm by the wheels (2026-12-22)
-FRONT, PAST = 0.50, 0.06                       # m: where it lines up, in front of the docked place; how far past that place it may creep
+DOCK = (-1.30, 0.172, 180.0)                   # about where it sits docked: x north, y west (shop m), heading (2026-12-23). Only for lining up
+FRONT = 0.585                                  # m: where it lines up, in front of the docked place
 AREA = (-0.72, 0.62, -0.42, 0.55)              # x, y limits for its centre while hopping: seen well, clear of the benches
-SIDE = [0.0, 0.02, -0.02, 0.04, -0.04]         # m: tries beside the line, one after the other
 COAST = 2.3                                    # degrees it turns on after the wheels are told to stop (2026-12-22)
 NEAR = 0.40                                    # m kept from the edge of another robot
 WHO = "cyclops-dev"
@@ -49,6 +48,9 @@ class Watcher:
             f, now = self.fix, time.time()
             if self.legs and (f and now - f[0] < 1.5 and self.eye_ok(f) or now < self.blind_until): self.legs.send("h")
             time.sleep(0.15)
+    def blind(self, t):
+        """Go on without being seen for t seconds. The legs refuse a move that no heartbeat came before, so wait for one."""
+        self.blind_until = time.time() + t; time.sleep(0.4)
     @staticmethod
     def eye_ok(f): return DOCK[0] - 0.1 < f[1] < AREA[1] + 0.06 and AREA[2] - 0.06 < f[2] < AREA[3] + 0.06
 
@@ -110,59 +112,38 @@ class Home:
         raise Halt(f"did not get to {x:.2f}, {y:.2f}")
     def line(self, out, side):
         X, Y, h = self.dock; h = math.radians(h); return X - out * math.cos(h) - side * math.sin(h), Y - out * math.sin(h) + side * math.cos(h)
-    def home(self, listen=False):
-        for side in SIDE:
-            self.goto(*self.line(FRONT, side), arrive=0.008); p = self.face(self.dock[2], 1.5); h = math.radians(self.dock[2])
-            gap = (self.dock[0] - p[0]) * math.cos(h) + (self.dock[1] - p[1]) * math.sin(h); off = -(self.dock[0] - p[0]) * math.sin(h) + (self.dock[1] - p[1]) * math.cos(h) + side
-            print(f"  lined up {100 * gap:.0f} cm from the docked place, {100 * off:+.1f} cm off the line, facing {p[2]:.1f}", flush=True)
-            if listen: return self.hear()
-            self.clear(p[:2], self.line(0.3, side))
-            if gap + PAST > 0.44:                                  # come nearer first, then line up once more: less for the wheels alone
-                self.do(f"go {1000 * gap - 330:.0f}"); p = self.at(2); gap = (self.dock[0] - p[0]) * math.cos(h) + (self.dock[1] - p[1]) * math.sin(h); e = wrap(self.dock[2] - p[2])
-                if abs(e) > 1.5: self.turn(e)
-            mm = 1000 * (gap + PAST)
-            self.w.blind_until = time.time() + mm / 60 + 5; self.legs.send(f"dock {min(450, mm):.0f}")
-            try: s = self.legs.answer(25); print("  ", s, flush=True); return True
-            except Halt as e:
-                self.w.blind_until = 0; print("  ", e, flush=True)
-                if "no charger" in str(e) or "up against" in str(e) or "lost it" in str(e):
-                    if self.seat(): return True
-                if not any(w in str(e) for w in ("no charger", "up against", "not turning", "disagree", "overloaded", "lost it")): raise
-            self.w.blind_until = time.time() + 5
-            try: print("  back out:", self.do("go -300"), flush=True)
-            except Halt as e:                                      # it was on the contacts after all, and told so late (so it went on 2026-12-22)
-                if "touching" not in str(e): raise
-                if self.seat(): return True
-                raise
-            self.w.blind_until = 0
-        raise Halt("no charger felt in any of the tries")
-    def seat(self):
-        """It stands at the dock without contact: small slow moves, each followed by a wait, until the charger is felt."""
-        blocked = False
-        for cmd in ("nudge 12", "nudge 12", "nudge 12", "nudge 12", "turn 1", "nudge 12", "turn -3", "nudge 12", "turn 1", "nudge -10", "nudge -10", "nudge -10"):
-            if blocked and cmd == "nudge 12" and was == "nudge 12": continue
-            was = cmd; self.w.blind_until = time.time() + 12
-            try: s = self.do(cmd)
-            except Halt as e:
-                print("   ", cmd, "|", str(e)[:70], flush=True); blocked = blocked or "up against" in str(e) or "not turning" in str(e)
-                if not any(w in str(e) for w in ("no charger", "up against", "not turning", "lost it", "touching", "on the charger")): raise
-                continue
-            finally: self.w.blind_until = 0
-            print("   ", cmd, "|", s[:70], flush=True)
-            if cmd.startswith("nudge"): return True
-        return False
+    def front(self, listen=False):
+        """Straight in front of the dock, facing it: Seek Dock begins here."""
+        p = self.goto(*self.line(FRONT, 0), arrive=0.03); p = self.face(self.dock[2], 4); print("  in front of the dock at %.3f, %.3f heading %.1f" % p, flush=True)
+        if listen: self.hear()
     def hear(self):
         for d in (0, 15, -30): 
             if d: self.do(f"turn {d}")
             print("  hears", self.do("ir"), flush=True)
         return True
 
+def seek(pi, most=60):
+    """The Roomba's own Seek Dock, watched. True once it has been on the charger for 3 s, False if it hears no dock from here."""
+    bot = Robot(pi); on, t0 = None, time.time()
+    try:
+        while not any(bot.sensors.get(i, 0) > 160 for i in (17, 52, 53)):
+            if time.time() - t0 > 3: return False
+            time.sleep(0.05)
+        bot.cmd("seek"); t0 = time.time()
+        while time.time() - t0 < most:
+            if bot.sensors.get(7, 0) & 12: raise Halt("wheel hanging or robot lifted")
+            on = (on or time.time()) if bot.sensors.get(34, 0) & 2 else None
+            if on and time.time() - on > 3: print(f"  on the dock after {time.time() - t0:.0f} s", flush=True); return True
+            time.sleep(0.05)
+        raise Halt(f"Seek Dock did not get there in {most} s")
+    finally: bot.close()
+
 def claimed():
     r = json.load(urllib.request.urlopen(f"http://robots.home/api/robots/{H.NAME}", timeout=5)).get("claim") or {}
     return None if not r or r.get("until", 0) < time.time() or r.get("who") == WHO else f"{r['who']}: {r.get('why')}"
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0]); ap.add_argument("--at"); ap.add_argument("--listen", action="store_true"); ap.add_argument("--undock", action="store_true"); ap.add_argument("--seat", action="store_true", help="it already stands at the dock: only settle it on the contacts"); ap.add_argument("--to"); ap.add_argument("--pi", default="192.168.4.155")
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0]); ap.add_argument("--at"); ap.add_argument("--listen", action="store_true"); ap.add_argument("--undock", action="store_true"); ap.add_argument("--to"); ap.add_argument("--pi", default="192.168.4.155")
     a = ap.parse_args()
     if why := claimed(): print("claimed by", why); return 1
     ssh = ["ssh", "-i", F.KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", f"ansible@{a.pi}"]
@@ -170,15 +151,16 @@ def main():
     with open(neighbours.WELDING_TABLE) as f: eye = H.Eye(json.load(f)["check_camera"])
     legs = home = None
     try:
+        if not (a.undock or a.to or a.listen) and seek(a.pi): print("FINISHED"); return 0      # it hears the dock: nothing to line up
         legs = F.Legs(ssh + ["sudo python3 -u /tmp/blind_legs.py"]); home = Home(eye, legs, tuple(map(float, a.at.split(","))) if a.at else DOCK)
-        if a.undock: home.w.blind_until = time.time() + 8; print(home.do("undock 300"))
-        elif a.seat:
-            home.do("beep")
-            if not home.seat(): raise Halt("no charger felt")
+        if a.undock: home.w.blind(8); print(home.do("undock 300")[:40]); home.w.blind(6); print(home.do("go -200")[:40])      # so far that the floor camera sees its tag
         else:
             p = home.at(); print("at %.3f, %.3f heading %.0f" % p, flush=True); home.clear(p[:2], p[:2]); home.do("beep")
             if a.to: home.goto(*map(float, a.to.split(",")))
-            else: home.home(a.listen)
+            else:
+                home.front(a.listen)
+                if not a.listen: home.w.alive = False; legs.close(); legs = None
+                if not a.listen and not seek(a.pi): raise Halt("it hears no dock, though it stands in front of its place")
         print("FINISHED")
     except Halt as e: print("HALTED:", e); return 1
     finally:
