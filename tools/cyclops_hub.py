@@ -10,14 +10,17 @@ nothing else would, if it had died in a move.
 
 Its own web page, http://cyclops.home, is served from here too: cyclops_web.py.
 
-The camera's place comes from busboom-home-network, services/robot-hub: map/welding_table.json ("check_camera") and tools/table.py.
+With Busbot Core on the robot (bb_core.py) its hub client has the broker and takes the hub's stop. This program then tells it where the robot is
+and how its battery is; everything else is the same, the page's stop button and "the driving program is gone: wheels off" too.
+
+The camera's place is in welding_table.json ("check_camera"), and table.py reads it (neighbours.py says where both come from).
 If the plate with the tag is moved on the robot, measure MOUNT again.
 """
 import fcntl, json, math, os, select, signal, struct, sys, termios, threading, time
 import cv2, numpy as np
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import cyclops_web
+import bb_core, cyclops_web
 from table import Unsure, picture, room                      # the hub's own way of reading its cameras
 
 NAME, TAG = "cyclops", 73                                    # 36h11
@@ -121,9 +124,12 @@ class Body:
         return free, ("stopped the driving program" if pid else "was not moving") if free else "sent the wheels stop, but the driving program did not end"
 
 class Hub:
+    core = None                                              # the way to Busbot Core's hub client, if that has the broker
     def __init__(self, client, eye, body): self.c, self.eye, self.body, self.handled, self.said, self.blind, self.at = client, eye, body, {}, {}, "", None
+    def on_the_hub(self): return self.core.connected() if self.core else self.c.is_connected()
     def say(self, kind, body, retain=True, qos=1):
-        if self.c.is_connected(): self.c.publish(f"garage/robots/{NAME}/{kind}", json.dumps({"t": time.time(), **body}), qos=qos, retain=retain)
+        if self.core: self.core.say(**{kind: body})          # pose and activity: it says the rest itself
+        elif self.c.is_connected(): self.c.publish(f"garage/robots/{NAME}/{kind}", json.dumps({"t": time.time(), **body}), qos=qos, retain=retain)
     def hello(self): self.said = {}; self.say("status", {"online": True}); self.say("info", INFO)
     def connected(self, c, _u, _f, rc, _p):
         print("broker:", rc, flush=True)
@@ -149,7 +155,10 @@ class Hub:
             notes.append(("on its dock, asleep" if b and b["dock"] else "asleep: press Clean to wake it") + (datetime.fromtimestamp(b["t"], SHOP).strftime("; battery as it was at %H:%M") if b else ""))
         if b and b["percent"] <= LOW and not b["dock"]: notes.append("battery low: it needs its dock")
         body = {"doing": s, "moving": moving, "note": "; ".join(notes), "battery_percent": b and b["percent"]}; t, old = self.said.get("activity", (0, None))
-        if body != old and time.time() - t > 1 or time.time() - t > SAY: self.said["activity"] = (time.time(), body); self.say("activity", body)
+        if self.core:                                        # said every time: it passes on what is new, and forgets what isn't said again
+            self.said["activity"] = (time.time(), body); self.say("activity", {k: body[k] for k in ("doing", "moving", "note")}); self.core.base(state="charging" if b and b["dock"] else "ready", battery=b and b["percent"])
+            if f := (self.core.state().get("frames") or {}).get("dot"): self.eye.dot = (f["x"], f["y"], math.radians(f["turn_deg"]))
+        elif body != old and time.time() - t > 1 or time.time() - t > SAY: self.said["activity"] = (time.time(), body); self.say("activity", body)
     def step(self, now):
         """One look. True if it has moved since the last one."""
         try: p = self.eye.look(); self.blind = "" if p else "the floor camera does not see me"
@@ -170,13 +179,18 @@ class Hub:
                 except Exception as e: self.blind = "can't read the floor camera"; print("camera:", repr(e), flush=True)
             self.activity(now - moved < 2); time.sleep(0.05 if quick else 0.5)
 
+def with_core(core, cam):
+    hub = Hub(None, Eye(cam), Body()); hub.core = core; print("with Busbot Core's hub client, at", core.at, flush=True)
+    bb_core.watch(lambda: os._exit(0)); cyclops_web.start(hub); hub.run()
+
 def main():
-    import paho.mqtt.client as mqtt
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "welding_table.json")) as f: cam = json.load(f)["check_camera"]
+    if core := bb_core.hub_client(): return with_core(core, cam)
+    import paho.mqtt.client as mqtt
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="cyclops-robot"); hub = Hub(c, Eye(cam), Body()); c.username_pw_set(NAME); c.on_connect, c.on_message = hub.connected, hub.message
     if cyclops_web.start(hub): INFO["web"] = cyclops_web.URL  # no page, no address
     c.will_set(f"garage/robots/{NAME}/status", json.dumps({"online": False}), qos=1, retain=True)
     def leave(*_a): c.publish(f"garage/robots/{NAME}/status", json.dumps({"t": time.time(), "online": False}), qos=1, retain=True); time.sleep(0.5); os._exit(0)
-    signal.signal(signal.SIGTERM, leave); c.connect_async(os.environ.get("MQTT_HOST", "mqtt.home"), 1883, 20); c.loop_start(); hub.run()
+    signal.signal(signal.SIGTERM, leave); bb_core.watch(leave); c.connect_async(os.environ.get("MQTT_HOST", "mqtt.home"), int(os.environ.get("MQTT_PORT", 1883)), 20); c.loop_start(); hub.run()
 
 if __name__ == "__main__": main()

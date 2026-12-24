@@ -16,9 +16,13 @@ Driving is done by ceiling_drive.py, dock.py and undock.py as child programs. En
 server's input, which stops the wheels, so neither this program nor the broker is needed for the robot to stop.
 In a bind that only a person can get it out of (it can't see the ceiling, it is asleep, a drive failed, it can't
 get to its dock to charge) it says so in the shop through the announcer (http://announcer.home/llms.txt).
+
+With Busbot Core on the robot (bb_core.py) its hub client has the broker: it takes the commands, checks who may give them and until
+when, stops the wheels, and turns the Pi off. This program then gets goto and dock from it (take), tells it where the robot is, what
+it does and how its battery is, and hears from it where the others are. Everything else is the same.
 """
-import heapq, json, math, os, re, signal, subprocess, sys, threading, time, urllib.request
-import ceiling_drive as drive, dock
+import heapq, json, math, os, queue, re, signal, subprocess, sys, threading, time, urllib.request
+import bb_core, ceiling_drive as drive, dock
 
 HERE, NAME = os.path.dirname(os.path.abspath(__file__)), "minotaur"
 EYES, HUB_MAP = "http://localhost:8080", "http://robots.home/api/map"
@@ -34,6 +38,7 @@ HUNGRY, FED = 35, 60                           # %: at HUNGRY it goes to charge 
 POWER_OFF = ["systemctl", "poweroff"]         # this service runs as root
 APART = 0.35                                   # m kept between this robot's edge and another's, if that one moves about
 PARKED, STILL = 0.12, 60                       # m kept from one that has not moved for STILL s, so as to get round it: the aisle past the saw is 1.4 m wide
+THINK_S, TOLD_S = 40, 1.5                      # s: the longest it thinks about a move before it answers core; how long after a driving program ended it waits to hear that this was a stop
 BESIDE, NEXT_TO = 0.08, 0.9                    # m kept from one parked within NEXT_TO m of the dock (Golem's place, 2026-12-22)
 
 class Refused(Exception): pass
@@ -84,11 +89,12 @@ def plan(start, goal, boxes, others):
     return out
 
 class Robot:
-    def __init__(self, client):
+    def __init__(self, client, core=None):
+        self.core, self.asking = core, {}      # asking: {id: where the first answer to a move from core goes}
         self.c, self.lock, self.job, self.proc, self.why = client, threading.Lock(), None, None, None
         self.boxes = []; self.map = drive.MODEL; self.fresh_map(); self.others, self.handled = {}, {}
         self.claim = {}; self.frames = {"shop": (0.0, 0.0, 0.0)}; self.state = {}; self.pose_t = self.walls_t = 0.0; self.said = {}
-        self.hungry = False; self.feed_after = 0.0; self.note = ""; self.asked = {}; self.lens_out = None; self.leaving = False
+        self.hungry = False; self.feed_after = 0.0; self.note = ""; self.asked = {}; self.lens_out = None; self.leaving = False; self.taken = None
 
     def fresh_map(self):
         """The hub's map of the benches, kept for the driving programs too. Without the hub: the last one it gave, else the installed one."""
@@ -106,8 +112,19 @@ class Robot:
 
     # ── speaking ──
     def say(self, kind, body, retain=True, qos=1):
-        if self.c.is_connected(): self.c.publish(f"garage/robots/{NAME}/{kind}", json.dumps({"t": time.time(), **body}), qos=qos, retain=retain)
-    def reply(self, i, state, note=""): print("reply", i, state, note, flush=True); self.say("reply", {"id": i, "state": state, "note": note[:200]}, retain=False)
+        if self.core:
+            if kind in ("pose", "activity", "tags"): self.core.say(**{kind: body})
+        elif self.c.is_connected(): self.c.publish(f"garage/robots/{NAME}/{kind}", json.dumps({"t": time.time(), **body}), qos=qos, retain=retain)
+    def reply(self, i, state, note=""):
+        print("reply", i, state, note, flush=True)
+        if self.core: return self.answer(i, state, note)
+        self.say("reply", {"id": i, "state": state, "note": note[:200]}, retain=False)
+    def answer(self, i, state, note):
+        """To core: whether it takes the move, then how that ended. Nobody asked for its own trips to the dock."""
+        if q := self.asking.pop(i, None):
+            q.put(("accepted" if state in ("accepted", "done") else "refused", note)); self.taken = i if state in ("accepted", "done") else None
+            if state != "done": return
+        if i == self.taken: self.taken = None; self.core.moved(i, "done" if state == "done" else "failed", note)
     def connected(self, c, _u, _f, rc, _p):
         print("broker:", rc, flush=True)
         if rc.is_failure: return
@@ -144,10 +161,12 @@ class Robot:
                 if d.get("online") is False: self.said = {}; self.say("status", {"online": True}); self.say("info", INFO)      # another program's last will: we are here
             elif m.topic == "garage/map/info":
                 for n, f in (d.get("frames") or {}).items(): self.frames[n] = (float(f["x"]), float(f["y"]), math.radians(f.get("turn_deg", 0)))
-            elif who != NAME:
-                o = self.others.setdefault(who, {"radius_m": 0.3}); o.update({k: d[k] for k in ("x", "y", "radius_m") if isinstance(d.get(k), (int, float))})
-                if "x" in o and "y" in o and math.dist(o.setdefault("at", (o["x"], o["y"])), (o["x"], o["y"])) > 0.05: o["at"], o["moved"] = (o["x"], o["y"]), time.time()
+            elif who != NAME: self.heard(who, d)
         except (ValueError, KeyError, TypeError, AttributeError) as e: print("bad message on", m.topic, repr(e), flush=True)
+    def heard(self, who, d):
+        """Where another robot is, or how big."""
+        o = self.others.setdefault(who, {"radius_m": 0.3}); o.update({k: d[k] for k in ("x", "y", "radius_m") if isinstance(d.get(k), (int, float))})
+        if "x" in o and "y" in o and math.dist(o.setdefault("at", (o["x"], o["y"])), (o["x"], o["y"])) > 0.05: o["at"], o["moved"] = (o["x"], o["y"]), time.time()
     def near(self):
         """Where other robots are, and how far to keep from each. One that has gone offline counts where it was last."""
         home, now = dock.known()[:2], time.time()
@@ -170,13 +189,26 @@ class Robot:
             if self.leaving: raise Refused("turning off")
             if do == "shutdown":
                 self.leaving = True; threading.Thread(target=self.power_off, args=(i,), daemon=True).start(); return
-            goal = self.goal(d) if do == "goto" else None
-            if goal and self.hungry and d.get("override") is not True: raise Refused(f"charging comes first: no goto until the battery is at {FED}%")
-            with self.lock:
-                if self.job: raise Refused(f"busy with {self.job}: send stop first")
-                self.job, self.why = do, None
+            self.begin(i, do, self.goal(d) if do == "goto" else None, d)
         except Refused as e: return self.reply(i, "refused", str(e))
+    def begin(self, i, do, goal, d):
+        if goal and self.hungry and d.get("override") is not True: raise Refused(f"charging comes first: no goto until the battery is at {FED}%")
+        with self.lock:
+            if self.job: raise Refused(f"busy with {self.job}: send stop first")
+            self.job, self.why = do, None
         threading.Thread(target=self.work, args=(i, do, goal), daemon=True).start()
+    def take(self, d):
+        """A move from core, which knows who asks and until when, and gives places in the shop's frame. Answers when it has a way, or a reason against it."""
+        i, do = str(d.get("id"))[:80], d.get("do"); print("core:", json.dumps(d)[:300], flush=True); q = self.asking[i] = queue.Queue()
+        try:
+            if do not in ("goto", "dock"): raise Refused(f"minotaur does not accept {str(do)[:40]!r}")
+            if self.leaving: raise Refused("turning off")
+            self.begin(i, do, (float(d["x"]), float(d["y"]), d.get("heading_deg")) if do == "goto" else None, d); return q.get(timeout=THINK_S)
+        except (Refused, KeyError, TypeError, ValueError) as e: self.asking.pop(i, None); return "refused", str(e)
+        except queue.Empty: self.asking.pop(i, None); self.cancel("it took too long to find a way"); return "refused", "it took too long to find a way"
+    def told_to_stop(self, why):
+        """By core, which has stopped the wheels."""
+        self.feed_after = time.time() + 600; self.cancel(f"stopped {why}")      # someone wants it still: not off to the dock by itself just yet
     def goal(self, d):
         n = lambda k: float(d[k]) if isinstance(d.get(k), (int, float)) and not isinstance(d[k], bool) and math.isfinite(d[k]) else None
         x, y, h = n("x"), n("y"), n("heading_deg"); f = self.frames.get(d.get("frame") or "shop")
@@ -203,7 +235,8 @@ class Robot:
         last = ""
         for line in p.stdout:
             if line.strip(): last = line.strip(); print("  ", last, flush=True)
-        rc = p.wait(); self.proc = None
+        rc = p.wait(); self.proc = None; end = time.time() + TOLD_S
+        while rc and self.core and not self.why and time.time() < end: time.sleep(0.05)      # core stops the wheels itself, and says why at the same time
         if self.why: raise RuntimeError(self.why)
         if rc: raise RuntimeError(re.sub(r"^STOPPED:? *", "", last))
         return last
@@ -307,7 +340,10 @@ class Robot:
                  "driving" if r["state"] == "driving" and (r.get("moving") or not fresh) else "idle")
         body = {"doing": doing, "moving": r.get("moving") if fresh else None, "note": self.note, "battery_percent": b.get("percent")}
         t, old = self.said.get("activity", (0, None))
-        if body != old and now - t > 1 or now - t > 60: self.said["activity"] = (now, body); self.say("activity", body)
+        if self.core:
+            self.say("activity", {k: body[k] for k in ("doing", "moving", "note")}); self.core.base(state="charging" if b.get("on_charger") else "ready", battery=b.get("percent"))
+            for o in self.core.robots(): self.heard(o["name"], {"radius_m": (o.get("info") or {}).get("radius_m"), **(o.get("pose") or {})})
+        elif body != old and now - t > 1 or now - t > 60: self.said["activity"] = (now, body); self.say("activity", body)
         me = lambda x, y, th, src: {"x": round(x, 3), "y": round(y, 3), "heading_deg": round(math.degrees(th), 1), "sigma_m": SIGMA, "sigma_deg": 3, "from": src}
         if p and p["t"] > self.pose_t:
             self.pose_t = p["t"]; self.say("pose", {"t": p["t"], **me(p["x"], p["y"], p["th"], [f"25h9-{k}" for k in p["tags"]])}, qos=0)
@@ -334,6 +370,7 @@ class Robot:
             time.sleep(0.25 if self.job else 0.5)
 
 def main():
+    if core := bb_core.hub_client(): return with_core(core)
     import paho.mqtt.client as mqtt
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="minotaur-robot"); r = Robot(c)
     c.username_pw_set(NAME, os.environ["MQTT_MINOTAUR_PASSWORD"]); c.on_connect, c.on_message = r.connected, r.message
@@ -341,7 +378,17 @@ def main():
     def leave(*_a):
         r.cancel("roomba-hub is shutting down"); p = r.c.publish(f"garage/robots/{NAME}/status", json.dumps({"t": time.time(), "online": False}), qos=1, retain=True)
         time.sleep(0.5); os._exit(0)
-    signal.signal(signal.SIGTERM, leave)
-    c.connect_async(os.environ.get("MQTT_HOST", "mqtt.home"), 1883, 20); c.loop_start(); r.run()
+    signal.signal(signal.SIGTERM, leave); bb_core.watch(leave)
+    c.connect_async(os.environ.get("MQTT_HOST", "mqtt.home"), int(os.environ.get("MQTT_PORT", 1883)), 20); c.loop_start(); r.run()
+
+def with_core(core):
+    r = Robot(None, core); print("with Busbot Core's hub client, at", core.at, flush=True)
+    def leave(*_a):
+        r.leaving = True; r.cancel("roomba-hub is shutting down"); end = time.time() + 4
+        while r.job and time.time() < end: time.sleep(0.05)       # the wheels stop when the driving program ends
+        time.sleep(0.5); os._exit(0)                              # core has heard how the move ended
+    signal.signal(signal.SIGTERM, lambda *_a: threading.Thread(target=leave).start()); bb_core.watch(leave)
+    if not core.serve(r.take, r.told_to_stop): print("the robot's file has no drive.today.moves: no goto and no dock from the hub", flush=True)
+    r.run()
 
 if __name__ == "__main__": main()

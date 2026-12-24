@@ -57,6 +57,7 @@
         mode: "0644"
       loop:
         - ../../tools/cyclops_hub.py
+        - ../../tools/bb_core.py
         - ../../tools/cyclops_web.py
         - ../../tools/cyclops.html
         - "{{ lookup('pipe', neighbour + ' table.py') }}"

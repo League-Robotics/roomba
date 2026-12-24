@@ -118,6 +118,7 @@
         mode: "0644"
       loop:
         - {src: ../../tools/hub_robot.py, dest: hub_robot.py}
+        - {src: ../../tools/bb_core.py, dest: bb_core.py}
         - {src: ../../tools/ceiling_drive.py, dest: ceiling_drive.py}
         - {src: ../../tools/shop_loop.py, dest: shop_loop.py}
         - {src: ../../tools/roomba_link.py, dest: roomba_link.py}
